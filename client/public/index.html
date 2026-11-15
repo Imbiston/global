@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" type="image/png" href="%PUBLIC_URL%/logo.png" />
+    <link rel="apple-touch-icon" href="%PUBLIC_URL%/apple-touch-icon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1976d2" />
+    <meta name="description" content="Colibri — the social network: post, comment, chat with end-to-end encrypted messages and get certified Colibri Plus or Gold." />
+    <meta name="author" content="Colibri" />
+    <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
+    <link rel="stylesheet" href="%PUBLIC_URL%/fonts.css" />
+    <link rel="ard" href="/.well-known/ard.json" />
+
+    <!-- Performance: warm up connections to Firebase before JS runs -->
+    <link rel="preconnect" href="https://wouaff-default-rtdb.europe-west1.firebasedatabase.app" crossorigin />
+    <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin />
+    <link rel="dns-prefetch" href="https://wouaff-default-rtdb.europe-west1.firebasedatabase.app" />
+
+    <!-- LCP: logo + critical font are fetched before the bundle executes -->
+    <link rel="preload" as="image" href="%PUBLIC_URL%/logo.png" fetchpriority="high" />
+    <link rel="preload" as="font" type="font/woff2" href="%PUBLIC_URL%/fonts/montserrat-normal.woff2" crossorigin />
+
+    <!-- Open Graph (link share preview) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Colibri" />
+    <meta property="og:title" content="Colibri — Social network" />
+    <meta property="og:description" content="Post, comment, chat with end-to-end encrypted messages and get certified Colibri Plus or Gold." />
+    <meta property="og:url" content="https://wouaff.web.app/" />
+    <meta property="og:image" content="https://wouaff.web.app/logo.png" />
+    <meta property="og:image:width" content="500" />
+    <meta property="og:image:height" content="500" />
+    <meta property="og:locale" content="en_US" />
+
+    <!-- Twitter / X card -->
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Colibri — Social network" />
+    <meta name="twitter:description" content="Post, comment, chat with end-to-end encrypted messages and get certified Colibri Plus or Gold." />
+    <meta name="twitter:image" content="https://wouaff.web.app/logo.png" />
+
+    <title>Colibri</title>
+    <link rel="canonical" href="https://wouaff.web.app/" />
+  </head>
+  <body>
+    <noscript>You need to enable JavaScript to run this app.</noscript>
+    <div id="root"></div>
+  </body>
+</html>

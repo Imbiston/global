@@ -1,0 +1,282 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "staff": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2')"
+      }
+    },
+
+    "profils": {
+      ".read": "auth != null && (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2')",
+      "$uid": {
+        ".read": true,
+        ".write": "auth != null && auth.uid === $uid && !newData.exists()",
+        "pseudo": {
+          ".write": "auth != null && (auth.uid === $uid || (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2'))"
+        },
+        "wouaffId": {
+          ".write": "auth != null && (auth.uid === $uid || (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2'))"
+        },
+        "bio": {
+          ".write": "auth != null && (auth.uid === $uid || (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2'))"
+        },
+        "avatarUrl": {
+          ".write": "auth != null && (auth.uid === $uid || (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2'))"
+        },
+        "status": {
+          ".write": "auth != null && (auth.uid === $uid || (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2'))"
+        },
+        "lastSeen": {
+          ".write": "auth != null && (auth.uid === $uid || (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2'))"
+        },
+        "createdAt": {
+          ".write": "auth != null && (auth.uid === $uid || (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2'))"
+        },
+        "interests": {
+          ".write": "auth != null && (auth.uid === $uid || (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2'))"
+        },
+        "isAdmin": {
+          ".write": "auth != null && (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2')"
+        }
+      }
+    },
+
+    "wouaffIds": {
+      ".read": true,
+      "$id": {
+        ".read": true,
+        ".write": "auth != null && (\n          newData.val() === auth.uid ||\n          data.val() === auth.uid ||\n          (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2')\n        )"
+      }
+    },
+
+    "chats": {
+      ".read": "auth != null && (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2')",
+      "$chatId": {
+        ".read": "auth != null && $chatId.contains(auth.uid)",
+        ".write": "auth != null && $chatId.contains(auth.uid)",
+        "msgs": {
+          ".indexOn": "time",
+          "$msgId": {
+            ".write": "auth != null && ($chatId.contains(auth.uid) || (newData.child('from').val() === 'go4lqjbzYNatYMv5AISH4CcqQcQ2' && $chatId.contains('go4lqjbzYNatYMv5AISH4CcqQcQ2') && ((newData.child('certRequest').exists() && newData.child('certRequest').child('uid').val() === auth.uid && $chatId.contains('qd4gkWxA2Nevp08DGqLl99GkXN23')) || (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2'))))",
+            ".validate": "newData.hasChildren(['from','time']) && ((newData.child('from').val() === auth.uid && (!$chatId.contains('go4lqjbzYNatYMv5AISH4CcqQcQ2') || (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2'))) || (newData.child('from').val() === 'go4lqjbzYNatYMv5AISH4CcqQcQ2' && $chatId.contains('go4lqjbzYNatYMv5AISH4CcqQcQ2') && (newData.child('certRequest').exists() || newData.child('certSystem').exists() || (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2')))) && (!data.exists() || (data.child('from').val() === auth.uid && (newData.child('deleted').val() === true || data.child('deleted').val() !== true)))"
+          }
+        },
+        "lastRead": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid"
+          }
+        },
+        "delivered": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid"
+          }
+        },
+        "typing": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid"
+          }
+        }
+      }
+    },
+
+    "certifications": {
+      ".read": true,
+      "$uid": {
+        ".write": "auth != null && ((root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2') || (auth.uid === $uid && !newData.exists() && root.child('postit').child('certWarnings').child($uid).child('warnedAt').val() != null && root.child('postit').child('certWarnings').child($uid).child('warnedAt').val() < now - 604800000))",
+        ".validate": "!newData.exists() || newData.isBoolean() || (newData.hasChildren(['tier']) && (newData.child('tier').val() === 'plus' || newData.child('tier').val() === 'verified'))"
+      }
+    },
+
+    "postit": {
+      "posts": {
+        ".read": true,
+        "$postId": {
+          ".read": true,
+          ".write": "auth != null && (\n            (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2') ||\n            (!data.exists() && newData.child('posterId').val() === auth.uid) ||\n            (data.exists() && data.child('posterId').val() === auth.uid && (!newData.exists() || newData.child('posterId').val() === data.child('posterId').val()))\n          )",
+          "likeCount": {
+            ".write": "auth != null",
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000"
+          },
+          "likePreview": {
+            ".write": "auth != null"
+          },
+          "commentCount": {
+            ".write": "auth != null",
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000"
+          },
+          "viewCount": {
+            ".write": "auth != null",
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000"
+          },
+          "repostCount": {
+            ".write": "auth != null",
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000"
+          }
+        }
+      },
+      "postReposts": {
+        "$postId": {
+          ".read": true,
+          ".write": "auth != null && (root.child('postit').child('posts').child($postId).child('posterId').val() === auth.uid || (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2'))",
+          "$repostId": {
+            ".write": "auth != null && (newData.exists() || root.child('postit').child('posts').child($repostId).child('posterId').val() === auth.uid || root.child('postit').child('posts').child($postId).child('posterId').val() === auth.uid || (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2'))"
+          }
+        }
+      },
+      "userReposts": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          "$postId": {
+            ".write": "auth != null && auth.uid === $uid"
+          }
+        }
+      },
+      "postLikes": {
+        "$postId": {
+          ".read": true,
+          "$uid": {
+            ".write": "auth != null && (\n              auth.uid === $uid ||\n              (!newData.exists() && (\n                root.child('postit').child('posts').child($postId).child('posterId').val() === auth.uid ||\n                (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2')\n              ))\n            )"
+          }
+        }
+      },
+      "postViews": {
+        "$postId": {
+          ".read": true,
+          ".write": "auth != null && (\n            root.child('postit').child('posts').child($postId).child('posterId').val() === auth.uid ||\n            (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2')\n          )",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid"
+          }
+        }
+      },
+      "userPostLikes": {
+        "$uid": {
+          ".read": true,
+          "$postId": {
+            ".write": "auth != null && (\n              auth.uid === $uid ||\n              (!newData.exists() && (\n                root.child('postit').child('posts').child($postId).child('posterId').val() === auth.uid ||\n                (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2')\n              ))\n            )"
+          }
+        }
+      },
+      "postComments": {
+        "$postId": {
+          ".read": true,
+          "$commentId": {
+            ".write": "auth != null && (\n              (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2') ||\n              root.child('postit').child('posts').child($postId).child('posterId').val() === auth.uid ||\n              (data.exists() ? data.child('commenterId').val() === auth.uid : newData.child('commenterId').val() === auth.uid)\n            )",
+            ".validate": "!newData.exists() || !data.exists() || newData.child('commenterId').val() === data.child('commenterId').val()"
+          }
+        }
+      },
+      "commentIndex": {
+        ".read": true,
+        "$commentId": {
+          ".write": "auth != null && (\n            (newData.exists() && root.child('postit').child('postComments').child(newData.val()).child($commentId).child('commenterId').val() === auth.uid) ||\n            (!newData.exists() && (root.child('postit').child('postComments').child(data.val()).child($commentId).child('commenterId').val() === auth.uid || root.child('postit').child('posts').child(data.val()).child('posterId').val() === auth.uid || (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2')))\n          )",
+          ".validate": "!newData.exists() || newData.val() === root.child('postit').child('postComments').child(newData.val()).child($commentId).child('postId').val()"
+        }
+      },
+      "userPostComments": {
+        "$uid": {
+          ".read": true,
+          "$commentId": {
+            ".write": "auth != null && (\n              auth.uid === $uid ||\n              (!newData.exists() && root.child('postit').child('posts').child(data.child('postId').val()).child('posterId').val() === auth.uid) ||\n              (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2')\n            )"
+          }
+        }
+      },
+      "follows": {
+        "$uid": {
+          ".read": true,
+          "$target": {
+            ".write": "auth != null && (auth.uid === $uid || (auth.uid === $target && !newData.exists()))"
+          }
+        }
+      },
+      "followers": {
+        "$uid": {
+          ".read": true,
+          "$follower": {
+            ".write": "auth != null && (\n              (!newData.exists() && (auth.uid === $uid || auth.uid === $follower)) ||\n              (newData.exists() && auth.uid === $follower &&\n                root.child('postit').child('follows').child($follower).child($uid).exists())\n            )"
+          }
+        }
+      },
+      "hiddenChats": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid",
+          "$chatId": {
+            ".write": "auth != null && auth.uid === $uid"
+          }
+        }
+      },
+      "pubkeys": {
+        "$uid": {
+          ".read": "auth != null",
+          ".write": "auth != null && auth.uid === $uid"
+        }
+      },
+      "pubkeyHistory": {
+        "$uid": {
+          ".read": "auth != null",
+          ".write": "auth != null && auth.uid === $uid"
+        }
+      },
+      "e2eKeys": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.child('priv').child('kty').val() === 'EC' && newData.child('pub').child('kty').val() === 'EC'"
+        }
+      },
+      "userChats": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid",
+          "$chatId": {
+            ".write": "auth != null && (auth.uid === $uid || ($chatId.contains('go4lqjbzYNatYMv5AISH4CcqQcQ2') && newData.child('botNotify').val() === true))",
+            "unread": {
+              ".validate": "newData.isNumber() && newData.val() >= 0"
+            }
+          }
+        }
+      },
+      "subscriptionTier": {
+        "$uid": {
+          ".read": "auth != null",
+          ".write": "auth != null && (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2')",
+          ".validate": "!newData.exists() || (newData.isString() && (newData.val() === 'plus' || newData.val() === 'gold'))"
+        }
+      },
+      "certificationRequests": {
+        "$uid": {
+          ".read": "auth != null && (auth.uid === $uid || (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2'))",
+          ".write": "auth != null && (auth.uid === $uid || (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2'))",
+          ".validate": "!newData.exists() || (newData.hasChildren(['appliedAt']) && newData.child('appliedAt').isNumber() && (!newData.child('tier').exists() || newData.child('tier').val() === 'plus' || newData.child('tier').val() === 'gold') && (!newData.child('status').exists() || newData.child('status').val() === 'pending' || (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2')))"
+        }
+      },
+      "certWarnings": {
+        "$uid": {
+          ".read": "auth != null && (auth.uid === $uid || (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2'))",
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "!newData.exists() || newData.hasChildren(['warnedAt'])"
+        }
+      },
+      "images": {
+        "$imageId": {
+          ".read": true,
+          ".write": "auth != null && (\n            (!newData.exists() && (data.child('owner').val() === auth.uid || (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2'))) ||\n            (newData.exists() && !data.exists() && newData.child('owner').val() === auth.uid)\n          )",
+          ".validate": "!newData.exists() || (newData.child('data').isString() && newData.child('data').val().length <= 600000 && newData.child('mime').isString() && newData.child('mime').val().matches(/^image\\/(webp|jpeg|png)$/) && newData.child('owner').val() === auth.uid && newData.child('createdAt').isNumber())"
+        }
+      },
+      "userPostViews": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid",
+          "$postId": {
+            ".write": "auth != null && auth.uid === $uid"
+          }
+        }
+      }
+    }
+  }
+}

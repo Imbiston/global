@@ -1,0 +1,85 @@
+.markdown :first-child {
+  margin-top: 0;
+}
+
+.markdown :last-child {
+  margin-bottom: 0;
+}
+
+/* Live markdown preview (MarkdownEditor) */
+.md-syntax {
+  opacity: 0.35;
+}
+
+.md-preview {
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.4375em;
+  letter-spacing: normal;
+  white-space: pre-wrap;
+  word-break: break-word;
+  padding: 16.5px 14px;
+  border: 1px solid transparent;
+  box-sizing: border-box;
+  overflow: hidden;
+  color: rgba(0, 0, 0, 0.87);
+}
+
+.md-preview p,
+.md-preview h1,
+.md-preview h2,
+.md-preview h3,
+.md-preview h4,
+.md-preview h5,
+.md-preview h6,
+.md-preview ul,
+.md-preview ol,
+.md-preview blockquote,
+.md-preview pre {
+  margin: 0;
+  padding: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+}
+
+.md-preview ul,
+.md-preview ol {
+  padding-left: 1.5em;
+}
+
+.md-preview blockquote {
+  border-left: 2px solid #e0e0e0;
+  padding-left: 10px;
+}
+
+.md-preview code {
+  font-family: "Roboto Mono", monospace;
+  font-size: 0.9em;
+  background-color: rgba(0, 0, 0, 0.06);
+  border-radius: 3px;
+  padding: 0 3px;
+}
+
+.md-preview .md-block-code {
+  display: block;
+  padding: 6px 8px;
+  white-space: pre-wrap;
+}
+
+.md-preview .md-link {
+  color: inherit;
+}
+
+.md-link:hover {
+  text-decoration: underline;
+}
+
+.md-inline-image {
+  display: block;
+  max-width: 100%;
+  max-height: 300px;
+  border-radius: 6px;
+  margin: 4px 0;
+}

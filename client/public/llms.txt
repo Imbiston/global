@@ -1,0 +1,34 @@
+# Colibri
+
+> Colibri (wouaff.web.app) is a social network. Members publish posts (Markdown, images, GIFs), comment, like, repost, follow each other and chat via end-to-end encrypted messages. A team-reviewed certification program awards "Colibri Plus" and "Colibri Gold" badges.
+
+Colibri is a React web app served statically. Public posts and profiles are readable without authentication; messaging is encrypted client-side and its content is not accessible to third parties.
+
+## Main pages
+
+- [Home / feed](https://wouaff.web.app/): The public post feed, sortable and paginated.
+- [Search](https://wouaff.web.app/search): Search for posts and members.
+- [Colibri Plus & Gold](https://wouaff.web.app/colibri-plus): Certification program presentation and eligibility requirements.
+- [Log in](https://wouaff.web.app/login): Account sign-in page.
+- [Sign up](https://wouaff.web.app/signup): Create a Colibri account.
+- [Messenger](https://wouaff.web.app/messenger): Encrypted conversations (members only).
+
+## Public profiles and posts
+
+- [User profile](https://wouaff.web.app/users/{username}): A member's public page, with bio, interests, badges and posts.
+- [Post permalink](https://wouaff.web.app/posts/{postId}): Public page of an individual post.
+- [Shared image](https://wouaff.web.app/img/{imageId}): Public display of an image hosted by Colibri.
+
+## Legal and trust
+
+- [Privacy Policy](https://wouaff.web.app/privacy): Collected data, encryption and GDPR rights.
+- [Terms of Service](https://wouaff.web.app/terms): Rules of use of the service.
+- [Cookie Policy](https://wouaff.web.app/cookies): Cookies and local storage used.
+
+## For agents and crawlers
+
+- [Sitemap](https://wouaff.web.app/sitemap.xml): List of indexable public pages.
+- [robots.txt](https://wouaff.web.app/robots.txt): Crawling directives for robots.
+- [Agentic catalog (ai-catalog.json)](https://wouaff.web.app/ai-catalog.json): ARD manifest of the domain's agentic resources.
+- [ARD manifest](https://wouaff.web.app/.well-known/ard.json): Agentic Resource Discovery manifest.
+- [llms.txt](https://wouaff.web.app/llms.txt): This file.

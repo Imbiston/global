@@ -1,0 +1,78 @@
+import { ref, get, set, remove } from "firebase/database";
+import { db } from "../firebase";
+import { isLoggedIn } from "../helpers/authHelper";
+
+const P = "postit";
+
+const followUser = async (targetUid) => {
+  try {
+    const user = isLoggedIn();
+    if (!user || !targetUid || user.userId === targetUid) {
+      return { error: "Cannot follow this user" };
+    }
+
+    const now = Date.now();
+    await set(ref(db, `${P}/follows/${user.userId}/${targetUid}`), {
+      createdAt: now,
+    });
+    await set(ref(db, `${P}/followers/${targetUid}/${user.userId}`), {
+      createdAt: now,
+    });
+
+    return { success: true };
+  } catch (err) {
+    console.log(err);
+    return { error: err.message };
+  }
+};
+
+const unfollowUser = async (targetUid) => {
+  try {
+    const user = isLoggedIn();
+    if (!user || !targetUid) {
+      return { error: "Cannot unfollow" };
+    }
+
+    await remove(ref(db, `${P}/follows/${user.userId}/${targetUid}`));
+    await remove(ref(db, `${P}/followers/${targetUid}/${user.userId}`));
+
+    return { success: true };
+  } catch (err) {
+    console.log(err);
+    return { error: err.message };
+  }
+};
+
+const isFollowing = async (targetUid) => {
+  try {
+    const user = isLoggedIn();
+    if (!user || !targetUid || user.userId === targetUid) return false;
+
+    const snap = await get(
+      ref(db, `${P}/follows/${user.userId}/${targetUid}`)
+    );
+    return snap.exists();
+  } catch (err) {
+    console.log(err);
+    return false;
+  }
+};
+
+const getFollowCounts = async (uid) => {
+  try {
+    const [followersSnap, followingSnap] = await Promise.all([
+      get(ref(db, `${P}/followers/${uid}`)),
+      get(ref(db, `${P}/follows/${uid}`)),
+    ]);
+
+    return {
+      followers: followersSnap.exists() ? followersSnap.size : 0,
+      following: followingSnap.exists() ? followingSnap.size : 0,
+    };
+  } catch (err) {
+    console.log(err);
+    return { followers: 0, following: 0 };
+  }
+};
+
+export { followUser, unfollowUser, isFollowing, getFollowCounts };
