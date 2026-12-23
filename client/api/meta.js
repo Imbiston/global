@@ -6,6 +6,31 @@
 const rateLimit = require("./_lib/rateLimit");
 const { siteUrl, getJson, esc, textOf, firstImage } = require("./_lib/site");
 
+// Turns a stored avatar/image reference into a real image URL.
+// Internal images (/i/<id>) are served by /api/image; http(s) URLs are kept.
+const imageUrl = (raw, SITE) => {
+  const value = String(raw || "");
+  const internal = value.match(/\/(?:img|i)\/([A-Za-z0-9_-]{8,40})/);
+  if (internal) return `${SITE}/api/image?id=${internal[1]}`;
+  return /^https?:\/\//i.test(value) ? value : "";
+};
+
+// A dead image URL (expired CDN link…) gives an empty preview: check it
+// quickly and fall back to the Global logo.
+const checkImage = async (url) => {
+  if (!/^https?:\/\//i.test(url)) return "";
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 1500);
+    const res = await fetch(url, { method: "HEAD", signal: controller.signal });
+    clearTimeout(timer);
+    const type = res.headers.get("content-type") || "";
+    return res.ok && type.startsWith("image/") ? url : "";
+  } catch (e) {
+    return "";
+  }
+};
+
 const setMeta = (html, attribute, key, value) => {
   const tag = `<meta ${attribute}="${key}" content="${esc(value)}"/>`;
   const regex = new RegExp(`<meta ${attribute}="${key}" content="[^"]*"\\s*/?>`);
@@ -62,11 +87,9 @@ module.exports = async (req, res) => {
           description = privateProfile
             ? `Profil de @${profile.pseudo} sur Global.`
             : textOf(profile.bio) || `Profil de @${profile.pseudo} sur Global.`;
-          if (
-            !privateProfile &&
-            /^https?:\/\//i.test(profile.avatarUrl || "")
-          ) {
-            image = profile.avatarUrl;
+          if (!privateProfile) {
+            // The member's own avatar, served as a real image URL.
+            image = imageUrl(profile.avatarUrl, SITE) || image;
           }
           type = "profile";
         }
@@ -80,12 +103,18 @@ module.exports = async (req, res) => {
           ? text.slice(0, 60)
           : `Post de @${post.posterPseudo || "Global"}`;
         description = (text || "Publication sur Global.").slice(0, 160);
-        image = firstImage(post.content) || SITE + "/logo.png";
+        image = imageUrl(firstImage(post.content), SITE) || SITE + "/logo.png";
         type = "article";
       }
     }
   } catch (e) {
     // Keep the generic preview on any read error.
+  }
+
+  // Internal images are served by our own function: trust them. External
+  // ones are checked so a dead link never produces an empty preview.
+  if (!image.startsWith(SITE + "/api/image")) {
+    image = (await checkImage(image)) || SITE + "/logo.png";
   }
 
   try {
