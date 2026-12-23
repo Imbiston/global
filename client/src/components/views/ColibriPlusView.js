@@ -1,4 +1,7 @@
 import {
+  Accordion,
+  AccordionDetails,
+  AccordionSummary,
   Box,
   Button,
   Card,
@@ -20,6 +23,13 @@ import {
   SealCheck as Verified,
   Check,
   Minus as Remove,
+  CalendarBlank,
+  Users,
+  Article,
+  PaperPlaneTilt,
+  ShieldCheck,
+  Buildings,
+  CaretDown,
 } from "@phosphor-icons/react";
 import Navbar from "../Navbar";
 import Footer from "../Footer";
@@ -154,6 +164,74 @@ const PlanCard = ({
 // certifications/{uid} stores tier "verified" for Gold members
 const isGold = (t) => t === "gold" || t === "verified";
 const normTier = (t) => (isGold(t) ? "gold" : t === "plus" ? "plus" : null);
+// One certification condition: icon, label, real value, progress bar.
+const ConditionRow = ({ icon, label, hint, ok, value, progress }) => (
+  <Box
+    sx={{
+      p: 1.5,
+      borderRadius: 2,
+      cornerShape: "squircle",
+      border: "1px solid",
+      borderColor: ok ? "rgba(46,125,50,0.35)" : "divider",
+      bgcolor: ok ? "rgba(46,125,50,0.08)" : "action.hover",
+    }}
+  >
+    <Stack direction="row" spacing={1.25} alignItems="center">
+      <Box
+        sx={{
+          width: 32,
+          height: 32,
+          borderRadius: "50%",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          flexShrink: 0,
+          bgcolor: ok ? "#2e7d32" : "text.disabled",
+          color: "#fff",
+        }}
+      >
+        {ok ? <Check size={18} /> : icon}
+      </Box>
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Typography variant="body2" sx={{ fontWeight: 700 }}>
+          {label}
+        </Typography>
+        {hint && (
+          <Typography variant="caption" color="text.secondary">
+            {hint}
+          </Typography>
+        )}
+        {typeof progress === "number" && (
+          <LinearProgress
+            variant="determinate"
+            value={Math.max(0, Math.min(100, progress))}
+            sx={{
+              mt: 0.75,
+              height: 6,
+              borderRadius: 3,
+              bgcolor: "action.selected",
+              "& .MuiLinearProgress-bar": {
+                borderRadius: 3,
+                bgcolor: ok ? "#2e7d32" : "primary.main",
+              },
+            }}
+          />
+        )}
+      </Box>
+      <Typography
+        variant="caption"
+        sx={{
+          fontWeight: 800,
+          whiteSpace: "nowrap",
+          color: ok ? "#2e7d32" : "text.secondary",
+        }}
+      >
+        {value}
+      </Typography>
+    </Stack>
+  </Box>
+);
+
 const GlobalPlusView = () => {
   const { t } = useI18n();
   const user = isLoggedIn();
@@ -396,10 +474,19 @@ const GlobalPlusView = () => {
           variant="contained"
           size="large"
           onClick={() => handleApply("plus")}
-          disabled={applying || blocked}
-          sx={{ textTransform: "none", fontWeight: 700 }}
+          disabled={applying || blocked || elig === null}
+          sx={{
+            textTransform: "none",
+            fontWeight: 700,
+            borderRadius: 999,
+            px: 3,
+          }}
         >
-          {applying ? t("plus.sending") : t("plus.continue")}
+          {applying
+            ? t("plus.sending")
+            : blocked
+            ? t("plus.continue")
+            : t("plus.applyNow")}
         </Button>
         {blocked && (
           <Typography variant="caption" color="warning.main">
@@ -424,31 +511,58 @@ const GlobalPlusView = () => {
         left={
           <Stack spacing={2} sx={{ pb: 3 }}>
             {/* Hero — same embed style as the site promos */}
-        <Card sx={{ p: { xs: 2.5, sm: 3 }, backgroundColor: "primary.main" }}>
+        <Card
+          sx={{
+            p: { xs: 2.5, sm: 3.5 },
+            border: "none",
+            color: "#fff",
+            background: "linear-gradient(135deg, #1976d2 0%, #0d47a1 100%)",
+          }}
+        >
           <Stack
             direction={{ xs: "column", sm: "row" }}
             spacing={2}
-            alignItems="center"
+            alignItems={{ xs: "flex-start", sm: "center" }}
             justifyContent="space-between"
           >
             <Stack
               direction="row"
-              spacing={1.5}
+              spacing={2}
               alignItems="center"
               sx={{ minWidth: 0 }}
             >
-              <Verified size={44} color="#fff" weight="fill" style={{ flexShrink: 0 }} />
+              <Box
+                sx={{
+                  width: { xs: 52, sm: 64 },
+                  height: { xs: 52, sm: 64 },
+                  borderRadius: "20px",
+                  cornerShape: "squircle",
+                  bgcolor: "rgba(255,255,255,0.16)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  flexShrink: 0,
+                }}
+              >
+                <Verified
+                  size={34}
+                  color="#fff"
+                  weight="fill"
+                  style={{ flexShrink: 0 }}
+                />
+              </Box>
               <Box sx={{ minWidth: 0 }}>
                 <Typography
-                  variant="h5"
+                  variant="h4"
                   sx={{
                     fontFamily: '"Lexend", sans-serif',
                     fontWeight: 800,
                     color: "#fff",
-                    lineHeight: 1.2,
+                    lineHeight: 1.15,
+                    fontSize: { xs: 26, sm: 32 },
                   }}
                 >
-                  Global Plus & Business
+                  {t("nav.plus")}
                 </Typography>
                 <Typography
                   variant="body2"
@@ -457,6 +571,26 @@ const GlobalPlusView = () => {
                   {t("plus.heroSubtitle")}
                 </Typography>
               </Box>
+            </Stack>
+            <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
+              <Chip
+                size="small"
+                label="Plus"
+                sx={{
+                  bgcolor: "rgba(255,255,255,0.18)",
+                  color: "#fff",
+                  fontWeight: 800,
+                }}
+              />
+              <Chip
+                size="small"
+                label="Business"
+                sx={{
+                  bgcolor: "rgba(245,197,24,0.25)",
+                  color: "#fff",
+                  fontWeight: 800,
+                }}
+              />
             </Stack>
           </Stack>
         </Card>
@@ -493,34 +627,58 @@ const GlobalPlusView = () => {
           />
         </Stack>
 
-        {/* Eligibility conditions */}
-        <Card sx={{ p: 3 }}>
+                {/* Certification conditions */}
+        <Card sx={{ p: { xs: 2, sm: 3 } }}>
           <Stack
             direction="row"
             spacing={1}
             alignItems="center"
             justifyContent="space-between"
-            sx={{ mb: 0.5 }}
+            sx={{ mb: 0.5, flexWrap: "wrap", rowGap: 1 }}
           >
-            <Typography variant="h6" sx={{ fontFamily: '"Lexend", sans-serif' }}>
-              {t("plus.requirementsTitle")}
-            </Typography>
-            {user && tier !== undefined && (
+            <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0 }}>
+              <Typography
+                variant="h6"
+                sx={{ fontFamily: '"Lexend", sans-serif', fontWeight: 800 }}
+              >
+                {t("plus.requirementsTitle")}
+              </Typography>
               <Chip
                 size="small"
-                label={
-                  memberTier === "gold"
-                    ? "Business"
-                    : memberTier === "plus"
-                    ? "Plus"
-                    : t("plus.planFree")
-                }
-                sx={{
-                  fontWeight: 800,
-                  bgcolor: memberTier === "gold" ? "rgba(245,197,24,0.18)" : undefined,
-                }}
+                color="success"
+                variant="outlined"
+                label={t("plus.free")}
+                sx={{ fontWeight: 800 }}
               />
-            )}
+            </Stack>
+            <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", gap: 0.5 }}>
+              {user && tier !== undefined && (
+                <Chip
+                  size="small"
+                  label={
+                    memberTier === "gold"
+                      ? "Business"
+                      : memberTier === "plus"
+                      ? "Plus"
+                      : t("plus.planFree")
+                  }
+                  sx={{
+                    fontWeight: 800,
+                    bgcolor:
+                      memberTier === "gold" ? "rgba(245,197,24,0.18)" : undefined,
+                  }}
+                />
+              )}
+              {pendingTier && (
+                <Chip
+                  size="small"
+                  color="warning"
+                  variant="outlined"
+                  label={t("plus.pendingChip")}
+                  sx={{ fontWeight: 800 }}
+                />
+              )}
+            </Stack>
           </Stack>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
             {t("plus.requirementsDesc")}
@@ -559,31 +717,47 @@ const GlobalPlusView = () => {
             (() => {
               const conditions = [
                 {
+                  key: "age",
+                  icon: <CalendarBlank size={16} />,
                   label: t("plus.condition.accountAge", {
                     days: MIN_ACCOUNT_AGE_DAYS,
                   }),
+                  hint: t("plus.condition.accountAgeHint"),
                   ok: elig.stats.accountAgeDays >= MIN_ACCOUNT_AGE_DAYS,
-                  value: `${elig.stats.accountAgeDays}d`,
+                  value: `${elig.stats.accountAgeDays}/${MIN_ACCOUNT_AGE_DAYS}j`,
+                  progress:
+                    (elig.stats.accountAgeDays / MIN_ACCOUNT_AGE_DAYS) * 100,
                 },
                 {
+                  key: "followers",
+                  icon: <Users size={16} />,
                   label: t("plus.condition.followers", { count: MIN_FOLLOWERS }),
+                  hint: t("plus.condition.followersHint"),
                   ok: elig.stats.followers >= MIN_FOLLOWERS,
-                  value: t("plus.value.followers", {
-                    count: elig.stats.followers,
-                  }),
+                  value: `${elig.stats.followers}/${MIN_FOLLOWERS}`,
+                  progress: (elig.stats.followers / MIN_FOLLOWERS) * 100,
                 },
                 {
+                  key: "posts",
+                  icon: <Article size={16} />,
                   label: t("plus.condition.posts", { count: MIN_POSTS }),
+                  hint: t("plus.condition.postsHint"),
                   ok: elig.stats.posts >= MIN_POSTS,
-                  value: t("plus.value.posts", { count: elig.stats.posts }),
+                  value: `${elig.stats.posts}/${MIN_POSTS}`,
+                  progress: (elig.stats.posts / MIN_POSTS) * 100,
                 },
               ];
               const done = conditions.filter((c) => c.ok).length;
               const allDone = done === conditions.length;
               return (
                 <Stack spacing={1.5}>
-                  <Stack spacing={0.75}>
-                    <Stack direction="row" justifyContent="space-between" alignItems="center">
+                  <Box>
+                    <Stack
+                      direction="row"
+                      justifyContent="space-between"
+                      alignItems="center"
+                      sx={{ mb: 0.5 }}
+                    >
                       <Typography variant="body2" sx={{ fontWeight: 700 }}>
                         {allDone
                           ? memberTier === "plus"
@@ -596,7 +770,10 @@ const GlobalPlusView = () => {
                       </Typography>
                       <Typography
                         variant="caption"
-                        sx={{ fontWeight: 800, color: allDone ? "#2e7d32" : "primary.main" }}
+                        sx={{
+                          fontWeight: 800,
+                          color: allDone ? "#2e7d32" : "primary.main",
+                        }}
                       >
                         {done}/{conditions.length}
                       </Typography>
@@ -607,77 +784,169 @@ const GlobalPlusView = () => {
                       sx={{
                         height: 8,
                         borderRadius: 4,
-                        bgcolor: "action.hover",
+                        bgcolor: "action.selected",
                         "& .MuiLinearProgress-bar": {
                           borderRadius: 4,
                           bgcolor: allDone ? "#2e7d32" : "primary.main",
                         },
                       }}
                     />
-                  </Stack>
-                  {conditions.map((c) => (
-                    <Stack
-                      key={c.label}
-                      direction="row"
-                      spacing={1.25}
-                      alignItems="center"
-                      sx={{
-                        p: 1,
-                        borderRadius: 2,
-                        cornerShape: "squircle",
-                        bgcolor: c.ok
-                          ? "rgba(0,186,124,0.08)"
-                          : "rgba(0,0,0,0.03)",
-                        opacity: c.ok ? 1 : 0.75,
-                      }}
-                    >
-                      <Box
-                        sx={{
-                          width: 28,
-                          height: 28,
-                          borderRadius: "50%",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          flexShrink: 0,
-                          bgcolor: c.ok ? "#2e7d32" : "#bdbdbd",
-                          color: "#fff",
-                        }}
-                      >
-                        {c.ok ? (
-                          <Check size={16} />
-                        ) : (
-                          <Remove size={16} />
-                        )}
-                      </Box>
-                      <Typography
-                        variant="body2"
-                        sx={{
-                          flex: 1,
-                          color: c.ok ? "text.primary" : "text.secondary",
-                        }}
-                      >
-                        {c.label}
-                      </Typography>
-                      <Typography
-                        variant="caption"
-                        sx={{
-                          fontWeight: 800,
-                          color: c.ok ? "#2e7d32" : "text.disabled",
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        {c.value}
-                      </Typography>
-                    </Stack>
+                  </Box>
+                  {conditions.map((condition) => (
+                    <ConditionRow key={condition.key} {...condition} />
                   ))}
                 </Stack>
               );
             })()
           )}
-          {!isGold(tier) && (
-            <Box sx={{ mt: 2.5 }}>{renderCta()}</Box>
+          {!isGold(tier) && <Box sx={{ mt: 2.5 }}>{renderCta()}</Box>}
+        </Card>
+
+        {/* How to get certified */}
+        <Card sx={{ p: { xs: 2, sm: 3 } }}>
+          <Typography
+            variant="h6"
+            sx={{ fontFamily: '"Lexend", sans-serif', fontWeight: 800, mb: 2 }}
+          >
+            {t("plus.stepsTitle")}
+          </Typography>
+          <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+            {[
+              {
+                n: 1,
+                title: t("plus.step1Title"),
+                desc: t("plus.step1Desc"),
+              },
+              {
+                n: 2,
+                title: t("plus.step2Title"),
+                desc: t("plus.step2Desc"),
+              },
+              {
+                n: 3,
+                title: t("plus.step3Title"),
+                desc: t("plus.step3Desc"),
+              },
+            ].map((step) => (
+              <Stack
+                key={step.n}
+                direction="row"
+                spacing={1.5}
+                sx={{ flex: 1, minWidth: 0 }}
+              >
+                <Box
+                  sx={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: "50%",
+                    bgcolor: "primary.main",
+                    color: "#fff",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    flexShrink: 0,
+                    fontWeight: 800,
+                  }}
+                >
+                  {step.n}
+                </Box>
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 800 }}>
+                    {step.title}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {step.desc}
+                  </Typography>
+                </Box>
+              </Stack>
+            ))}
+          </Stack>
+        </Card>
+
+        {/* Business presentation */}
+        <Card
+          sx={{
+            p: { xs: 2, sm: 3 },
+            borderTop: "3px solid",
+            borderTopColor: "#d4a017",
+          }}
+        >
+          <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
+            <Buildings size={22} color="#d4a017" />
+            <Typography
+              variant="h6"
+              sx={{ fontFamily: '"Lexend", sans-serif', fontWeight: 800 }}
+            >
+              Global Business
+            </Typography>
+          </Stack>
+          <Typography variant="body2" color="text.secondary">
+            {t("plus.businessWhoDesc")}
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+            {t("plus.businessHowDesc")}
+          </Typography>
+          <Button
+            variant="contained"
+            disabled={memberTier !== "plus" || isGold(tier)}
+            onClick={() => setGoldForm(true)}
+            sx={{
+              mt: 2,
+              borderRadius: 999,
+              textTransform: "none",
+              fontWeight: 700,
+              bgcolor: "#b8860b",
+              "&:hover": { bgcolor: "#8a6d00" },
+            }}
+          >
+            {t("plus.businessApply")}
+          </Button>
+          {memberTier !== "plus" && (
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              sx={{ display: "block", mt: 0.75 }}
+            >
+              {t("plus.businessPlusOnly")}
+            </Typography>
           )}
+        </Card>
+
+        {/* FAQ */}
+        <Card sx={{ p: { xs: 2, sm: 3 } }}>
+          <Typography
+            variant="h6"
+            sx={{ fontFamily: '"Lexend", sans-serif', fontWeight: 800, mb: 1 }}
+          >
+            {t("plus.faqTitle")}
+          </Typography>
+          {[1, 2, 3, 4, 5].map((n, index, list) => (
+            <Accordion
+              key={n}
+              disableGutters
+              elevation={0}
+              sx={{
+                bgcolor: "transparent",
+                "&:before": { display: "none" },
+                borderBottom: index < list.length - 1 ? "1px solid" : "none",
+                borderColor: "divider",
+              }}
+            >
+              <AccordionSummary
+                expandIcon={<CaretDown size={18} />}
+                sx={{ px: 0 }}
+              >
+                <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                  {t("plus.faq.q" + n)}
+                </Typography>
+              </AccordionSummary>
+              <AccordionDetails sx={{ px: 0, pt: 0 }}>
+                <Typography variant="body2" color="text.secondary">
+                  {t("plus.faq.a" + n)}
+                </Typography>
+              </AccordionDetails>
+            </Accordion>
+          ))}
         </Card>
         <Divider sx={{ my: 1 }} />
         <Footer />
