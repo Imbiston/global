@@ -1,10 +1,9 @@
 import {
   Alert,
   Box,
+  Button,
   Card,
   Chip,
-  Container,
-  Divider,
   List,
   ListItemButton,
   ListItemText,
@@ -17,9 +16,8 @@ import {
   Typography,
 } from "@mui/material";
 import React, { useState } from "react";
-import Navbar from "../Navbar";
-import GridLayout from "../GridLayout";
-import Sidebar from "../Sidebar";
+import { Link } from "react-router-dom";
+import { ArrowLeft } from "@phosphor-icons/react";
 
 const CodeBlock = ({ children, title }) => (
   <Box sx={{ mt: 1, mb: 1.5 }}>
@@ -94,58 +92,81 @@ const WikiView = () => {
   ];
 
   return (
-    <Container component="main">
-      <Navbar hideOnLg />
-      <GridLayout
-        wide
-        left={
+    <Box
+      component="main"
+      sx={{
+        minHeight: "100dvh",
+        display: "flex",
+        flexDirection: { xs: "column", md: "row" },
+        alignItems: "stretch",
+        bgcolor: "background.default",
+      }}
+    >
+      {/* Wiki sidebar: title at the top-left, then the table of contents */}
+      <Box
+        component="aside"
+        sx={{
+          width: { xs: "100%", md: 280 },
+          flexShrink: 0,
+          borderRight: { md: "1px solid" },
+          borderBottom: { xs: "1px solid", md: "none" },
+          borderColor: "divider",
+          position: { md: "sticky" },
+          top: 0,
+          height: { md: "100dvh" },
+          overflowY: { md: "auto" },
+          p: 2,
+        }}
+      >
+        <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 2 }}>
           <Box
-            sx={{
-              display: "flex",
-              flexDirection: { xs: "column", md: "row" },
-              alignItems: "flex-start",
-              gap: 2,
-              py: 2,
-              mb: 4,
-            }}
-          >
-            {/* Table of contents */}
-            <Card sx={{ width: { xs: "100%", md: 260 }, flexShrink: 0 }}>
-              <Box sx={{ p: 2 }}>
-                <Typography variant="h6" sx={{ fontWeight: 800 }}>
-                  Wiki de l'API
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  Global · v1
-                </Typography>
-              </Box>
-              <Divider />
-              <List sx={{ py: 1, px: 1 }}>
-                {sections.map((section) => (
-                  <ListItemButton
-                    key={section.id}
-                    component="a"
-                    href={"#" + section.id}
-                    selected={active === section.id}
-                    onClick={() => setActive(section.id)}
-                    sx={{
-                      borderRadius: 2,
-                      cornerShape: "squircle",
-                      mb: 0.25,
-                    }}
-                  >
-                    <ListItemText
-                      primary={section.label}
-                      primaryTypographyProps={{ fontSize: 14, fontWeight: 600 }}
-                    />
-                  </ListItemButton>
-                ))}
-              </List>
-            </Card>
+            component="img"
+            src={process.env.PUBLIC_URL + "/global-avatar.png"}
+            alt=""
+            sx={{ width: 30, height: 30, objectFit: "contain" }}
+          />
+          <Typography variant="h6" sx={{ fontWeight: 800 }}>
+            Global Wiki
+          </Typography>
+        </Stack>
+        <List sx={{ py: 0, px: 0 }}>
+          {sections.map((section) => (
+            <ListItemButton
+              key={section.id}
+              component="a"
+              href={"#" + section.id}
+              selected={active === section.id}
+              onClick={() => setActive(section.id)}
+              sx={{ borderRadius: 2, cornerShape: "squircle", mb: 0.25 }}
+            >
+              <ListItemText
+                primary={section.label}
+                primaryTypographyProps={{ fontSize: 14, fontWeight: 600 }}
+              />
+            </ListItemButton>
+          ))}
+        </List>
+        <Button
+          component={Link}
+          to="/"
+          size="small"
+          startIcon={<ArrowLeft size={16} />}
+          sx={{ mt: 1, textTransform: "none" }}
+        >
+          Global
+        </Button>
+      </Box>
 
-            {/* Content */}
-            <Box sx={{ flex: 1, minWidth: 0, maxWidth: 760 }}>
-              <Stack spacing={2}>
+      {/* Content: the whole remaining page */}
+      <Box
+        sx={{
+          flex: 1,
+          minWidth: 0,
+          px: { xs: 2, sm: 4 },
+          py: { xs: 2, sm: 4 },
+        }}
+      >
+        <Stack spacing={2} sx={{ maxWidth: 900 }}>
                 <Card id="overview" sx={{ p: { xs: 2, sm: 3 } }}>
                   <Typography variant="h4" sx={{ fontWeight: 800 }}>
                     Wiki de l'API Global
@@ -381,13 +402,9 @@ GET /sitemap.xml                → plan du site dynamique`}</CodeBlock>
                     ajouteront de nouveaux endpoints sans casser ceux-ci.
                   </Alert>
                 </Card>
-              </Stack>
-            </Box>
-          </Box>
-        }
-        right={<Sidebar />}
-      />
-    </Container>
+        </Stack>
+      </Box>
+    </Box>
   );
 };
 
