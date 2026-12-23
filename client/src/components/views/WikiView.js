@@ -183,6 +183,13 @@ console.log(data[0].author, data[0].content);`}</CodeBlock>
           rows={[
             { name: "limit", type: "number", required: "non (20)", desc: "Nombre de posts, de 1 à 50." },
             { name: "id", type: "string", required: "non", desc: "Si fourni, renvoie un seul post et ignore limit." },
+            { name: "offset", type: "number", required: "non (0)", desc: "Décalage de pagination (max 1000)." },
+            { name: "sort", type: "string", required: "non (recent)", desc: "recent, oldest, likes, views, comments, reposts." },
+            { name: "author", type: "string", required: "non", desc: "Pseudo de l'auteur (sans @)." },
+            { name: "q", type: "string", required: "non", desc: "Recherche texte (auteur + contenu)." },
+            { name: "since", type: "number", required: "non", desc: "Timestamp minimum (ms)." },
+            { name: "until", type: "number", required: "non", desc: "Timestamp maximum (ms)." },
+            { name: "hasMedia", type: "boolean", required: "non", desc: "true / false : posts avec ou sans média." },
           ]}
         />
         <CodeBlock title="Réponse 200">{`{
@@ -264,6 +271,34 @@ console.log(data[0].author, data[0].content);`}</CodeBlock>
           <code>avatarUrl</code> sont renvoyés (<code>private: true</code>), le
           reste est vide. Un compte suspendu ou banni répond 404.
         </Alert>
+      </>
+    ),
+  },
+  {
+    id: "stats",
+    label: "Statistiques",
+    body: (
+      <>
+        <H>Statistiques</H>
+        <Sub>GET /api/v1/stats</Sub>
+        <P>
+          Chiffres agrégés uniquement - jamais de pseudo ni d'identifiant.
+        </P>
+        <CodeBlock title="Réponse 200">{`{
+  "members": 33,
+  "online": 1,
+  "posts": 8,
+  "generatedAt": 1798026727338,
+  "partial": false
+}`}</CodeBlock>
+        <Bullets
+          items={[
+            "members : nombre de comptes.",
+            "posts : nombre total de posts indexés.",
+            "online : membres connectés (statut public, dernière activité < 5 min, hors comptes masquant leur activité).",
+            "partial : true si l'estimation « en ligne » porte sur un échantillon (grand réseau).",
+          ]}
+        />
       </>
     ),
   },
