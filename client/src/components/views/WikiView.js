@@ -76,6 +76,36 @@ const ParamTable = ({ rows }) => (
   </Box>
 );
 
+// Detailed table: field, type, explanation and example.
+const FieldTable = ({ rows }) => (
+  <Box sx={{ overflowX: "auto", mt: 1 }}>
+    <Table size="small">
+      <TableHead>
+        <TableRow>
+          <TableCell sx={{ fontWeight: 800 }}>Champ</TableCell>
+          <TableCell sx={{ fontWeight: 800 }}>Type</TableCell>
+          <TableCell sx={{ fontWeight: 800 }}>Description</TableCell>
+          <TableCell sx={{ fontWeight: 800 }}>Exemple</TableCell>
+        </TableRow>
+      </TableHead>
+      <TableBody>
+        {rows.map((row) => (
+          <TableRow key={row.name}>
+            <TableCell sx={{ fontFamily: "monospace", fontSize: 12.5 }}>
+              {row.name}
+            </TableCell>
+            <TableCell>{row.type}</TableCell>
+            <TableCell>{row.desc}</TableCell>
+            <TableCell sx={{ fontFamily: "monospace", fontSize: 12 }}>
+              {row.example}
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  </Box>
+);
+
 const H = ({ children }) => (
   <Typography variant="h5" sx={{ fontWeight: 800 }}>
     {children}
@@ -144,6 +174,47 @@ const SECTIONS = [
     ),
   },
   {
+    id: "concepts",
+    label: "Concepts",
+    body: (
+      <>
+        <H>Concepts communs</H>
+        <Sub>Base URL</Sub>
+        <P>
+          L'origine du site qui t'héberge (<code>https://ton-domaine.tld</code>).
+          Tous les chemins ci-dessous sont relatifs à cette base.
+        </P>
+        <Sub>Identifiants</Sub>
+        <Bullets
+          items={[
+            "ID de post : 1 à 128 caractères, lettres, chiffres, tiret ou underscore (ex. -P8vhPesBpZe7bVF29DR).",
+            "Pseudo : 3 à 30 caractères, minuscules a-z, 0-9, point et underscore ; sans le @ dans les paramètres.",
+            "Aucun UID n'est jamais exposé par l'API.",
+          ]}
+        />
+        <Sub>Dates</Sub>
+        <P>
+          Tous les timestamps sont en <b>millisecondes</b> depuis le 1er janvier
+          1970 (Unix epoch). En JavaScript : <code>new Date(createdAt)</code>.
+        </P>
+        <Sub>Pagination</Sub>
+        <P>
+          <code>limit</code> + <code>offset</code> : page de 1 à 50 éléments,
+          décalage maximal 1000. La réponse indique <code>offset</code> et{" "}
+          <code>count</code>.
+        </P>
+        <Sub>Réponses</Sub>
+        <Bullets
+          items={[
+            "JSON pour /api/v1/*, HTML pour /api/meta, XML pour /sitemap.xml.",
+            "Cache CDN : 60 s (API), 300 s (aperçus), 600 s (sitemap), 1 an (images).",
+            "CORS ouvert (*) sur les endpoints v1, méthodes GET uniquement.",
+          ]}
+        />
+      </>
+    ),
+  },
+  {
     id: "start",
     label: "Démarrage",
     body: (
@@ -192,6 +263,23 @@ console.log(data[0].author, data[0].content);`}</CodeBlock>
             { name: "hasMedia", type: "boolean", required: "non", desc: "true / false : posts avec ou sans média." },
           ]}
         />
+        <CodeBlock title="Exemples">{`# Les 10 posts les plus récents
+/api/v1/posts?limit=10
+
+# Les posts les plus likés
+/api/v1/posts?sort=likes&limit=10
+
+# Page 2 (10 par page)
+/api/v1/posts?limit=10&offset=10
+
+# Posts de @yog contenant "salut"
+/api/v1/posts?author=yog&q=salut
+
+# Posts avec une image ou un GIF
+/api/v1/posts?hasMedia=true
+
+# Posts publiés en décembre 2026
+/api/v1/posts?since=1796083200000&until=1798761600000`}</CodeBlock>
         <CodeBlock title="Réponse 200">{`{
   "data": [
     {
@@ -206,15 +294,19 @@ console.log(data[0].author, data[0].content);`}</CodeBlock>
   ],
   "count": 1
 }`}</CodeBlock>
-        <Sub>Champs</Sub>
-        <Bullets
-          items={[
-            "id : identifiant du post.",
-            "url : lien public du post.",
-            "author : pseudo de l'auteur (jamais son UID).",
-            "content : texte markdown du post.",
-            "createdAt : timestamp en millisecondes.",
-            "counts : likes, commentaires, reposts, vues.",
+        <Sub>Champs de la réponse</Sub>
+        <FieldTable
+          rows={[
+            { name: "id", type: "string", desc: "Identifiant unique du post.", example: "-P8vhPesBpZe7bVF29DR" },
+            { name: "url", type: "string", desc: "Lien public du post sur le site.", example: "https://…/p/-P8vhPes…" },
+            { name: "author", type: "string", desc: "Pseudo de l'auteur (jamais son UID).", example: "yog" },
+            { name: "content", type: "string", desc: "Texte markdown du post (images, liens…).", example: "Salut !" },
+            { name: "createdAt", type: "number", desc: "Date de publication, en millisecondes.", example: "1797374837053" },
+            { name: "edited", type: "boolean", desc: "true si le post a été modifié.", example: "false" },
+            { name: "counts.likes", type: "number", desc: "Nombre de likes.", example: "4" },
+            { name: "counts.comments", type: "number", desc: "Nombre de commentaires.", example: "1" },
+            { name: "counts.reposts", type: "number", desc: "Nombre de reposts.", example: "0" },
+            { name: "counts.views", type: "number", desc: "Nombre de vues.", example: "87" },
           ]}
         />
       </>
@@ -266,6 +358,20 @@ console.log(data[0].author, data[0].content);`}</CodeBlock>
   "createdAt": 1700000000000,
   "private": false
 }`}</CodeBlock>
+        <FieldTable
+          rows={[
+            { name: "username", type: "string", desc: "Pseudo public du membre.", example: "biston" },
+            { name: "url", type: "string", desc: "Lien de son profil sur le site.", example: "https://…/@biston" },
+            { name: "avatarUrl", type: "string", desc: "Photo de profil (URL directe ou image Global).", example: "https://…/i/-P8sn…" },
+            { name: "bannerUrl", type: "string", desc: "Bannière de profil (vide si profil privé).", example: "https://…" },
+            { name: "bio", type: "string", desc: "Biographie (vide si profil privé).", example: "CEO @global" },
+            { name: "city", type: "string", desc: "Ville déclarée (vide si profil privé).", example: "Paris" },
+            { name: "country", type: "string", desc: "Pays déclaré (vide si profil privé).", example: "France" },
+            { name: "website", type: "string", desc: "Site web personnel (vide si privé).", example: "https://wouaff.web.app" },
+            { name: "createdAt", type: "number", desc: "Date d'inscription en millisecondes.", example: "1700000000000" },
+            { name: "private", type: "boolean", desc: "true si le profil est privé.", example: "false" },
+          ]}
+        />
         <Alert severity="warning" sx={{ mt: 1 }}>
           Profil privé : seuls <code>username</code>, <code>url</code> et{" "}
           <code>avatarUrl</code> sont renvoyés (<code>private: true</code>), le
@@ -291,6 +397,15 @@ console.log(data[0].author, data[0].content);`}</CodeBlock>
   "generatedAt": 1798026727338,
   "partial": false
 }`}</CodeBlock>
+        <FieldTable
+          rows={[
+            { name: "members", type: "number", desc: "Nombre total de comptes.", example: "33" },
+            { name: "online", type: "number", desc: "Membres actuellement en ligne (aucune identité).", example: "1" },
+            { name: "posts", type: "number", desc: "Nombre total de posts indexés.", example: "8" },
+            { name: "generatedAt", type: "number", desc: "Date de calcul, en ms.", example: "1798026727338" },
+            { name: "partial", type: "boolean", desc: "true si « online » est une estimation sur échantillon.", example: "false" },
+          ]}
+        />
         <Bullets
           items={[
             "members : nombre de comptes.",
