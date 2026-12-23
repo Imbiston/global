@@ -63,6 +63,7 @@ const ModerationView = lazy(() => import("./components/views/ModerationView"));
 const SetupView = lazy(() => import("./components/views/SetupView"));
 const SoonView = lazy(() => import("./components/views/SoonView"));
 const WikiView = lazy(() => import("./components/views/WikiView"));
+const AuthorizeView = lazy(() => import("./components/views/AuthorizeView"));
 // Keeps old shared links working: /users/foo -> /@foo, /posts/1 -> /p/1 ...
 const LegacyRedirect = ({ base }) => {
   const params = useParams();
@@ -281,6 +282,7 @@ function App() {
             <Route path="/soon" element={<SoonView />} />
             <Route path="/wiki" element={<WikiView />} />
             <Route path="/wiki/:section" element={<WikiView />} />
+            <Route path="/authorize" element={<AuthorizeView />} />
             <Route path="/join/:code" element={<JoinView />} />
             <Route
               path="/notifications"

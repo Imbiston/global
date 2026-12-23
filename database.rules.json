@@ -304,6 +304,21 @@
           ".write": "auth != null && auth.uid === $uid"
         }
       },
+      "devProgram": {
+        "byOwner": {
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && auth.uid === $uid"
+          }
+        },
+        "apps": {
+          ".read": true,
+          "$appId": {
+            ".write": "auth != null && ((!data.exists() && newData.child('ownerUid').val() === auth.uid) || (data.exists() && data.child('ownerUid').val() === auth.uid) || (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2'))",
+            ".validate": "newData.hasChildren(['name','ownerUid','createdAt']) && newData.child('name').isString() && newData.child('name').val().length >= 2 && newData.child('name').val().length <= 40 && newData.child('ownerUid').isString() && newData.child('ownerUid').val() === auth.uid && newData.child('createdAt').isNumber() && (!newData.child('avatarUrl').exists() || (newData.child('avatarUrl').isString() && newData.child('avatarUrl').val().length <= 2000)) && (!newData.child('redirectUris').exists() || newData.child('redirectUris').hasChildren())"
+          }
+        }
+      },
       "recommendationFeedback": {
         "$uid": {
           ".read": "auth != null && auth.uid === $uid",
