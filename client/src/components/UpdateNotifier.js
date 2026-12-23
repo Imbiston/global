@@ -68,22 +68,30 @@ const UpdateNotifier = () => {
           borderRadius: 999,
           cornerShape: "squircle",
           px: 2,
+          // Fixed height: the bar never grows, and everything is on one line.
+          height: 44,
+          py: 0,
           alignItems: "center",
-          // Icon, text and button on the same vertical line.
           "& .MuiAlert-icon": {
             display: "flex",
             alignItems: "center",
-            py: 0,
+            justifyContent: "center",
+            m: 0,
             mr: 1,
+            py: 0,
+            alignSelf: "center",
           },
           "& .MuiAlert-message": {
             display: "flex",
             alignItems: "center",
             py: 0,
+            lineHeight: 1.2,
           },
           "& .MuiAlert-action": {
             display: "flex",
             alignItems: "center",
+            alignSelf: "center",
+            m: 0,
             pt: 0,
             pl: 1,
           },
@@ -97,10 +105,13 @@ const UpdateNotifier = () => {
               fontWeight: 700,
               alignSelf: "center",
               minHeight: 0,
-              py: 0.25,
-              px: 1.5,
+              height: 28,
+              py: 0,
+              px: 2,
               ml: 1,
-              lineHeight: 1.2,
+              fontSize: 13.5,
+              lineHeight: 1,
+              borderRadius: 999,
             }}
           >
             {t("update.reload")}
