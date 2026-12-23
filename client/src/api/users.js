@@ -117,7 +117,6 @@ const sendBotNotice = async (uid, text) => {
     });
     const entry = {
       lastMessageAt: Date.now(),
-      lastMessage: text,
       unread: increment(1),
       botNotify: true,
     };
@@ -227,7 +226,7 @@ const applyForCertification = async (user, tier = "plus", extra = {}) => {
           ...(goldReason ? { reason: goldReason, proofs: goldProofs } : {}),
         },
       });
-      const chatEntry = { lastMessageAt: now, lastMessage: text };
+      const chatEntry = { lastMessageAt: now };
       await set(ref(db, `postit/userChats/${uid}/${chatId}`), chatEntry);
     } catch (chatErr) {
       console.log("cert request chat notify failed", chatErr);
@@ -256,7 +255,6 @@ const applyForCertification = async (user, tier = "plus", extra = {}) => {
       });
       const staffEntry = {
         lastMessageAt: now,
-        lastMessage: staffText,
         unread: increment(1),
         botNotify: true,
       };
@@ -319,7 +317,7 @@ const reviewCertificationRequest = async (user, applicantUid, tier, accept) => {
         time: Date.now(),
         text,
       });
-      const chatEntry = { lastMessageAt: Date.now(), lastMessage: text };
+      const chatEntry = { lastMessageAt: Date.now() };
       const entry = { ...chatEntry, unread: increment(1), botNotify: true };
       await update(
         ref(db, `postit/userChats/${applicantUid}/${chatId}`),
@@ -365,7 +363,7 @@ const revokeCertification = async (user, targetUid) => {
         time: Date.now(),
         text,
       });
-      const chatEntry = { lastMessageAt: Date.now(), lastMessage: text };
+      const chatEntry = { lastMessageAt: Date.now() };
       const entry = { ...chatEntry, unread: increment(1), botNotify: true };
       await update(
         ref(db, `postit/userChats/${targetUid}/${chatId}`),
@@ -413,7 +411,7 @@ const setCertificationDirect = async (user, targetUid, tier) => {
         time: Date.now(),
         text,
       });
-      const chatEntry = { lastMessageAt: Date.now(), lastMessage: text };
+      const chatEntry = { lastMessageAt: Date.now() };
       const entry = { ...chatEntry, unread: increment(1), botNotify: true };
       await update(ref(db, `postit/userChats/${targetUid}/${chatId}`), entry).catch(() =>
         set(ref(db, `postit/userChats/${targetUid}/${chatId}`), { ...chatEntry, botNotify: true })
@@ -1629,13 +1627,13 @@ const deleteAccount = async (user) => {
 
     // 5. Personal nodes (each already scoped to this uid by the rules)
     // Also remove this user's view entries inside other people's posts.
-    const myViewsSnap = await get(ref(db, `${P}/userPostViews/${uid}`));
+    const allViewsSnap = await get(ref(db, `${P}/postViews`)).catch(() => null);
     const viewRemovals = [];
-    if (myViewsSnap.exists()) {
-      myViewsSnap.forEach((child) => {
-        viewRemovals.push(
-          remove(ref(db, `${P}/postViews/${child.key}/${uid}`))
-        );
+    if (allViewsSnap && allViewsSnap.exists()) {
+      allViewsSnap.forEach((postSnap) => {
+        if (postSnap.hasChild(uid)) {
+          viewRemovals.push(remove(ref(db, `${P}/postViews/${postSnap.key}/${uid}`)));
+        }
       });
     }
     await Promise.all(viewRemovals);
@@ -1706,7 +1704,6 @@ const deleteAccount = async (user) => {
       `postit/certificationRequests/${uid}`,
       `postit/certWarnings/${uid}`,
       `postit/subscriptionTier/${uid}`,
-      `postit/userPostViews/${uid}`,
       `postit/userReposts/${uid}`,
     ];
     if (inviteCode) cleanupPaths.push(`postit/inviteCodes/codes/${inviteCode}`);

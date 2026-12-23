@@ -84,7 +84,6 @@ const postToJSON = (id, raw) => {
     viewCount: raw.viewCount || 0,
     edited: !!raw.edited,
     createdAt: raw.createdAt || 0,
-    likePreview: toArray(raw.likePreview),
     repostOf: raw.repostOf || null,
     repostCount: raw.repostCount || 0,
     // Optional fields that must survive the DB -> UI conversion.
@@ -159,28 +158,17 @@ const getRawPost = async (postId) => {
 // so the count can never drift from the actual likes stored in Firebase.
 const likeStateForPost = async (postId, uid) => {
   const snap = await get(ref(db, `${P}/postLikes/${postId}`));
-  const likes = [];
+  let likeCount = 0;
+  let liked = false;
 
   if (snap.exists()) {
     snap.forEach((child) => {
-      likes.push({
-        _id: child.key,
-        username: child.val().pseudo,
-        createdAt: child.val().createdAt || 0,
-      });
+      likeCount += 1;
+      if (uid && child.key === uid) liked = true;
     });
   }
 
-  likes.sort((a, b) => b.createdAt - a.createdAt);
-
-  return {
-    liked: !!uid && likes.some((like) => like._id === uid),
-    likeCount: likes.length,
-    likePreview: likes.slice(0, 3).map(({ _id, username }) => ({
-      _id,
-      username,
-    })),
-  };
+  return { liked, likeCount };
 };
 
 const applyLiked = async (posts, uid) => {
@@ -189,7 +177,6 @@ const applyLiked = async (posts, uid) => {
       const state = await likeStateForPost(post._id, uid);
       post.liked = state.liked;
       post.likeCount = state.likeCount;
-      post.likePreview = state.likePreview;
     })
   );
   return posts;
@@ -403,7 +390,6 @@ const getPost = async (postId, token) => {
     const state = await likeStateForPost(postId, user && user.userId);
     post.liked = state.liked;
     post.likeCount = state.likeCount;
-    post.likePreview = state.likePreview;
 
     if (user && user.userId) {
       const repostSnap = await get(
@@ -515,7 +501,6 @@ const createPost = async (post, user) => {
       commentCount: 0,
       edited: false,
       createdAt: now,
-      likePreview: [],
       ...(cleanPoll ? { poll: cleanPoll } : {}),
       ...(hashtags.length ? { hashtags } : {}),
     });
@@ -582,7 +567,6 @@ const repostPost = async (original, user) => {
         commentCount: 0,
         edited: false,
         createdAt: now,
-        likePreview: [],
       },
       [`${P}/postIndex/${newPostRef.key}`]: {
         posterId: user.userId,
@@ -655,7 +639,6 @@ const quotePost = async (original, user, content) => {
         commentCount: 0,
         edited: false,
         createdAt,
-        likePreview: [],
       },
       [`${P}/postIndex/${newPostRef.key}`]: {
         posterId: user.userId,
@@ -945,38 +928,10 @@ const syncLike = async (postId, user, wantLiked) => {
     return { success: true };
   }
 
-  const likesSnap = await get(ref(db, `${P}/postLikes/${postId}`));
-  const likes = [];
-  let baseCount = 0;
-  if (likesSnap.exists()) {
-    likesSnap.forEach((child) => {
-      // Count every like (including our own when unliking) directly while
-      // iterating instead of relying on snapshot.numChildren().
-      baseCount += 1;
-      if (child.key === uid) return;
-      likes.push({
-        _id: child.key,
-        username: child.val().pseudo,
-        createdAt: child.val().createdAt || 0,
-      });
-    });
-  }
-  likes.sort((a, b) => b.createdAt - a.createdAt);
-
-  const newCount = wantLiked ? baseCount + 1 : Math.max(0, baseCount - 1);
-
-  const preview = likes.slice(0, 3).map(({ _id, username }) => ({
-    _id,
-    username,
-  }));
-  if (wantLiked) {
-    preview.unshift({ _id: uid, username: user.username });
-  }
-
   const now = Date.now();
   await update(ref(db), {
     [`${P}/postLikes/${postId}/${uid}`]: wantLiked
-      ? { pseudo: user.username, createdAt: now }
+      ? { createdAt: now }
       : null,
     [`${P}/userPostLikes/${uid}/${postId}`]: wantLiked ? { createdAt: now } : null,
   });
@@ -1041,10 +996,7 @@ const trackPostView = (postId, user, posterId) => {
           const shouldCount =
             start - (prev.lastCountedViewAt || 0) > VIEW_COOLDOWN;
 
-          const updates = {
-            [`${P}/postViews/${postId}/${uid}/lastViewAt`]: start,
-            [`${P}/userPostViews/${uid}/${postId}/lastViewAt`]: start,
-          };
+          const updates = {};
           if (shouldCount) {
             updates[`${P}/posts/${postId}/viewCount`] = increment(1);
             updates[`${P}/postViews/${postId}/${uid}/views`] = increment(1);
@@ -1059,17 +1011,6 @@ const trackPostView = (postId, user, posterId) => {
 
   return () => {
     if (countTimer) clearTimeout(countTimer);
-    const dwell = Math.min(Date.now() - start, 10 * 60 * 1000);
-    get(ref(db, `${P}/postViews/${postId}/${uid}`))
-      .then((snap) => {
-        const prev = (snap.exists() && snap.val()) || {};
-        return update(ref(db), {
-          [`${P}/postViews/${postId}/${uid}/dwellMs`]:
-            (prev.dwellMs || 0) + dwell,
-          [`${P}/userPostViews/${uid}/${postId}/dwellMs`]: increment(dwell),
-        });
-      })
-      .catch(() => {});
   };
 };
 

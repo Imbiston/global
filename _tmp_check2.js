@@ -1,0 +1,24 @@
+﻿const { initializeApp, cert, getApps } = require('firebase-admin/app');
+const { getDatabase } = require('firebase-admin/database');
+const sa = require('./admin/serviceAccount.json');
+if(!getApps().length) initializeApp({ credential: cert(sa), databaseURL:'https://wouaff-default-rtdb.europe-west1.firebasedatabase.app' });
+const db=getDatabase();
+(async()=>{
+ const r=(await db.ref('/').once('value')).val()||{};
+ const p=r.postit||{};
+ for(const [k,v] of Object.entries(p)) console.log('postit/'+k, Array.isArray(v)?'array':v&&typeof v==='object'?Object.keys(v).length+' keys':JSON.stringify(v));
+ let nodes=0,bytes=0; const w=(x)=>{nodes++; if(typeof x==='string') bytes+=Buffer.byteLength(x); else if(typeof x==='number') bytes+=8; else if(x&&typeof x==='object') Object.values(x).forEach(w);}; w(r);
+ console.log('total nodes',nodes,'bytes',bytes);
+ console.log('images', JSON.stringify(Object.fromEntries(Object.entries(p.images||{}).map(([k,v])=>[k,{size:(v.data||'').length,mime:v.mime,owner:v.owner}]))));
+ console.log('pubkeys', Object.keys(p.pubkeys||{}));
+ console.log('pubkeyHistory', Object.keys(p.pubkeyHistory||{}));
+ console.log('e2eKeys', Object.keys(p.e2eKeys||{}));
+ console.log('pushTokens', Object.fromEntries(Object.entries(p.pushTokens||{}).map(([k,v])=>[k,Object.keys(v||{}).length])));
+ console.log('inviteCodes', JSON.stringify(p.inviteCodes));
+ console.log('business*', JSON.stringify({b:p.business,bi:p.businessInvites,bm:p.businessMembers}));
+ console.log('hiddenChats', JSON.stringify(p.hiddenChats));
+ console.log('follows', JSON.stringify(p.follows));
+ console.log('followers', JSON.stringify(p.followers));
+ console.log('userChats', JSON.stringify(p.userChats));
+ process.exit(0);
+})().catch(e=>{console.error(e);process.exit(1)});

@@ -162,18 +162,6 @@
       }
     },
     "postit": {
-      "hashtags": {
-        "$tag": {
-          ".read": true,
-          "posts": {
-            "$postId": {
-              ".read": true,
-              ".write": "auth != null && (\n                root.child('postit').child('posts').child($postId).child('posterId').val() === auth.uid ||\n                (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2')\n              )",
-              ".validate": "!newData.exists() || newData.isNumber()"
-            }
-          }
-        }
-      },
       "posts": {
         "$postId": {
 ".read": "!data.exists() || ( ((root.child('postit').child('moderation').child(data.child('posterId').val()).child('suspended').val() === true || root.child('postit').child('moderation').child(data.child('posterId').val()).child('banned').val() === true) ? (auth != null && (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2')) : true) && ((auth == null && root.child('profils').child(data.child('posterId').val()).child('privacy').child('privateProfile').val() !== true) || (auth != null && (auth.uid === data.child('posterId').val() || root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2' || ((root.child('profils').child(data.child('posterId').val()).child('privacy').child('privateProfile').val() !== true || root.child('postit').child('follows').child(auth.uid).child(data.child('posterId').val()).exists()) && !root.child('postit').child('blocks').child(auth.uid).child(data.child('posterId').val()).exists() && !root.child('postit').child('blocks').child(data.child('posterId').val()).child(auth.uid).exists() && !root.child('postit').child('mutes').child(auth.uid).child(data.child('posterId').val()).exists()))) ))",

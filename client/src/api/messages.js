@@ -95,16 +95,32 @@ const getConversations = async (user) => {
       }
     });
 
-    // Resolve all profiles + decrypt previews in parallel — this runs on
-    // every incoming message, so it must stay fast.
+    // Resolve profiles, last message and E2E decryption in parallel — this
+    // runs on every incoming message, so it must stay fast. The preview is
+    // derived from chats/{chatId}/msgs instead of duplicated in userChats.
     const otherByChat = new Map();
+    const lastByChat = new Map();
     await Promise.all(
       entries.map(async (entry) => {
         const otherUid = otherParticipant(entry.chatId, user.userId);
         if (!otherUid) return;
 
-        const profile = await fetchProfile(otherUid);
+        const [profile, lastSnap] = await Promise.all([
+          fetchProfile(otherUid),
+          get(
+            query(
+              ref(db, `chats/${entry.chatId}/msgs`),
+              orderByChild("time"),
+              limitToLast(1)
+            )
+          ),
+        ]);
         otherByChat.set(entry.chatId, { otherUid, profile });
+        let lastMsg = null;
+        lastSnap.forEach((child) => {
+          lastMsg = child.val();
+        });
+        lastByChat.set(entry.chatId, lastMsg);
       })
     );
 
@@ -126,24 +142,35 @@ const getConversations = async (user) => {
           };
         }
 
-        // Decrypt the last-message preview if it is end-to-end encrypted
-        let lastMessage = entry.lastMessage || "";
-        if (lastMessage && typeof lastMessage === "object" && lastMessage.e) {
-          const decrypted = await decryptText(
-            entry.chatId,
-            otherUid,
-            user.userId,
-            lastMessage.d
-          );
-          lastMessage =
-            decrypted === null ? "Encrypted message" : decrypted;
+        // Derive the preview from the latest stored message (no duplicate copy
+        // in userChats). Decrypt if E2E encrypted.
+        const lastMsg = lastByChat.get(entry.chatId);
+        let lastMessage = "";
+        let lastMessageAt = entry.lastMessageAt || 0;
+        if (lastMsg) {
+          lastMessageAt =
+            typeof lastMsg.time === "number" ? lastMsg.time : lastMessageAt;
+          if (lastMsg.deleted === true) {
+            lastMessage = "Message deleted";
+          } else if (lastMsg.enc && lastMsg.text) {
+            const decrypted = await decryptText(
+              entry.chatId,
+              otherUid,
+              user.userId,
+              lastMsg.text
+            );
+            lastMessage =
+              decrypted === null ? "Encrypted message" : decrypted;
+          } else {
+            lastMessage = lastMsg.text || "";
+          }
         }
 
         return {
           _id: entry.chatId,
           recipients: [user.userId, otherUid],
           recipient,
-          lastMessageAt: entry.lastMessageAt || 0,
+          lastMessageAt,
           lastMessage,
           unread: entry.unread || 0,
         };
@@ -283,7 +310,7 @@ const sendCertBoard = async (user, chatId) => {
     certBoard: { requests, certified },
   });
 
-  const chatEntry = { lastMessageAt: now, lastMessage: text, botNotify: true };
+  const chatEntry = { lastMessageAt: now, botNotify: true };
   await update(ref(db, `${P}/userChats/${user.userId}/${chatId}`), chatEntry).catch(
     () => set(ref(db, `${P}/userChats/${user.userId}/${chatId}`), chatEntry)
   );
@@ -386,12 +413,7 @@ const sendMessage = async (user, message, recipientId) => {
 
     await push(ref(db, `chats/${chatId}/msgs`), msgData);
 
-    const chatEntry = {
-      lastMessageAt: now,
-      lastMessage: encContent
-        ? { e: 1, d: encContent }
-        : message.content,
-    };
+    const chatEntry = { lastMessageAt: now };
 
     // Sender entry, recipient unread bump and unhide run in parallel
     const recipRef = ref(db, `${P}/userChats/${recipientId}/${chatId}`);

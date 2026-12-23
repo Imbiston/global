@@ -174,7 +174,6 @@ const buildContext = async (userId, allPosts) => {
     followersSnap,
     profileSnap,
     chatsSnap,
-    viewsSnap,
     certSnap,
     savedSnap,
     repostsSnap,
@@ -185,7 +184,6 @@ const buildContext = async (userId, allPosts) => {
     get(ref(db, `${P}/followers/${userId}`)),
     get(ref(db, `profils/${userId}`)),
     get(ref(db, `${P}/userChats/${userId}`)),
-    get(ref(db, `${P}/userPostViews/${userId}`)),
     get(ref(db, "certifications")),
     get(ref(db, `${P}/savedPosts/${userId}`)),
     get(ref(db, `${P}/userReposts/${userId}`)),
@@ -211,6 +209,7 @@ const buildContext = async (userId, allPosts) => {
 
   if (likesSnap.exists()) {
     likesSnap.forEach((child) => {
+      seenPosts.add(child.key);
       const post = postById.get(child.key);
       if (!post) return;
       addVectorToKeywords(keywords, buildPostVector(post, idf), 6);
@@ -329,43 +328,6 @@ const buildContext = async (userId, allPosts) => {
       : 4;
     addAuthorWeight(authorWeights, uid, recencyBoost);
   });
-
-  // View history: posts the user spent the most time on are strong
-  // interest signals — recommend more content like them.
-  if (viewsSnap.exists()) {
-    const viewed = [];
-    viewsSnap.forEach((child) => {
-      viewed.push({ postId: child.key, ...(child.val() || {}) });
-    });
-
-    // Everything already seen is penalized later, so the feed keeps
-    // surfacing fresh content instead of repeating itself.
-    viewed.forEach(({ postId }) => seenPosts.add(postId));
-
-    // A quick scroll-away is a negative signal: dampen that topic/author.
-    viewed
-      .filter((v) => (v.dwellMs || 0) < 2000)
-      .slice(0, 20)
-      .forEach(({ postId }) => {
-        const post = postById.get(postId);
-        if (!post) return;
-        addVectorToKeywords(keywords, buildPostVector(post, idf), -0.5);
-        addAuthorWeight(authorWeights, getPosterId(post), -1);
-      });
-
-    viewed
-      .sort((a, b) => (b.dwellMs || 0) - (a.dwellMs || 0))
-      .slice(0, 30)
-      .forEach(({ postId, dwellMs }) => {
-        const post = postById.get(postId);
-        if (!post) return;
-
-        // ~8s of reading ~= 1 point of interest, capped at 12
-        const weight = Math.min(12, 0.5 + (dwellMs || 0) / 8000);
-        addVectorToKeywords(keywords, buildPostVector(post, idf), weight);
-        addAuthorWeight(authorWeights, getPosterId(post), Math.min(10, weight));
-      });
-  }
 
   const seeds = [];
   const seedUserIds = new Set();
