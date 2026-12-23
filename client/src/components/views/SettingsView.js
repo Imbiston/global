@@ -92,7 +92,8 @@ import {
 const CATEGORIES = [
   // Personalization
   { id: "profile", group: "personalization", icon: UserIcon },
-  { id: "preferences", group: "personalization", icon: SlidersHorizontal },
+  // Same icon as the Settings entry of the left menu.
+  { id: "preferences", group: "personalization", icon: GearSix },
   { id: "notifications", group: "personalization", icon: Bell },
   { id: "appearance", group: "personalization", icon: PaletteIcon },
   // Account & security
