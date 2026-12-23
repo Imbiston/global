@@ -1,8 +1,14 @@
 # Public API & bots (plan) - not enabled
 
-Status: **blocked on purpose**. Nothing is exposed yet. This document is the
-starting point so the work can continue later without opening anything by
-accident.
+Status: the **read-only public API (v1) is enabled** on Vercel:
+
+- `GET /api/v1/posts?limit=20` - latest public posts
+- `GET /api/v1/posts?id=<postId>` - one public post
+- `GET /api/v1/profile?username=<pseudo>` - public profile fields
+
+No key is required for public data (it is already public in the app), every
+endpoint is rate limited and CORS-enabled (`*`). **Bots and write access stay
+blocked** until the plan below is implemented.
 
 ## Goals
 
