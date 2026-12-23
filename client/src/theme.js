@@ -201,8 +201,8 @@ const buildTheme = (mode = "light") =>
     MuiMenu: {
       styleOverrides: {
         paper: ({ theme }) => ({
-          // Same pill radius as the buttons.
-          borderRadius: 999,
+          // Like the "Publier" button: moderate radius.
+          borderRadius: "20px",
           cornerShape: "squircle",
           border: "1px solid",
           borderColor: theme.palette.divider,
@@ -237,7 +237,7 @@ const buildTheme = (mode = "light") =>
     MuiPopover: {
       styleOverrides: {
         paper: ({ theme }) => ({
-          borderRadius: 999,
+          borderRadius: "20px",
           cornerShape: "squircle",
           border: "1px solid",
           borderColor: theme.palette.divider,
