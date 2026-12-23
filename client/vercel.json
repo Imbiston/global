@@ -3,7 +3,12 @@
   "framework": "create-react-app",
   "buildCommand": "CI=false npm run build",
   "outputDirectory": "build",
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }],
+  "rewrites": [
+    { "source": "/@:username", "destination": "/api/meta?username=:username" },
+    { "source": "/p/:id", "destination": "/api/meta?id=:id" },
+    { "source": "/sitemap.xml", "destination": "/api/sitemap" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ],
   "headers": [
     {
       "source": "/static/(.*)",
