@@ -63,6 +63,13 @@ const UpdateNotifier = () => {
       <Alert
         severity="info"
         variant="filled"
+        sx={{
+          // Same pill radius as the buttons.
+          borderRadius: 999,
+          cornerShape: "squircle",
+          px: 2,
+          alignItems: "center",
+        }}
         action={
           <Button
             color="inherit"
