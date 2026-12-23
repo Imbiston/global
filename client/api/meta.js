@@ -101,20 +101,28 @@ module.exports = async (req, res) => {
         const pseudo = post.posterPseudo || "Global";
         // Title: pseudo (@pseudo)
         title = `${pseudo} (@${pseudo})`;
-        // Text with media markers instead of raw markdown.
+        // Text without raw markdown; media markers are collected and put at
+        // the bottom of the post text.
+        const mediaMarkers = [];
         let text = String(post.content || "")
-          .replace(/!\[[^\]]*\]\(([^)]*)\)/g, (m, src) =>
-            /\.gif(\?|$)/i.test(src) ? " [gif] " : " [image] "
-          )
+          .replace(/!\[[^\]]*\]\(([^)]*)\)/g, (m, src) => {
+            mediaMarkers.push(/\.gif(\?|$)/i.test(src) ? "[gif]" : "[image]");
+            return " ";
+          })
           .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-          .replace(/https?:\/\/\S+/g, (u) =>
-            /\.(png|jpe?g|gif|webp|mp4|mov|webm)(\?|$)/i.test(u)
-              ? " [media] "
-              : ""
-          )
+          .replace(/https?:\/\/\S+/g, (u) => {
+            if (/\.(png|jpe?g|gif|webp|mp4|mov|webm)(\?|$)/i.test(u)) {
+              mediaMarkers.push("[media]");
+              return " ";
+            }
+            return "";
+          })
           .replace(/[#*_`>~|]/g, " ")
           .replace(/\s+/g, " ")
           .trim();
+        if (mediaMarkers.length) {
+          text = [text, mediaMarkers.join(" ")].filter(Boolean).join(" ");
+        }
         // Bottom line: the same numbers as the post buttons.
         const stats = [
           `❤ ${post.likeCount || 0}`,
