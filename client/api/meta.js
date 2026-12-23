@@ -4,7 +4,15 @@
 // SPA shell and returns it. Humans get the same app, with better meta.
 
 const rateLimit = require("./_lib/rateLimit");
-const { siteUrl, getJson, esc, textOf, firstImage } = require("./_lib/site");
+const {
+  siteUrl,
+  getJson,
+  safeExternalUrl,
+  setCommonHeaders,
+  esc,
+  textOf,
+  firstImage,
+} = require("./_lib/site");
 
 // Turns a stored avatar/image reference into a real image URL.
 // Internal images (/i/<id>) are served by /api/image; http(s) URLs are kept.
@@ -16,16 +24,22 @@ const imageUrl = (raw, SITE) => {
 };
 
 // A dead image URL (expired CDN link…) gives an empty preview: check it
-// quickly and fall back to the Global logo.
+// quickly and fall back to the Global logo. Private / local addresses and
+// redirects are refused (SSRF protection).
 const checkImage = async (url) => {
-  if (!/^https?:\/\//i.test(url)) return "";
+  const safe = safeExternalUrl(url);
+  if (!safe) return "";
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 1500);
-    const res = await fetch(url, { method: "HEAD", signal: controller.signal });
+    const res = await fetch(safe, {
+      method: "HEAD",
+      signal: controller.signal,
+      redirect: "manual",
+    });
     clearTimeout(timer);
     const type = res.headers.get("content-type") || "";
-    return res.ok && type.startsWith("image/") ? url : "";
+    return res.ok && type.startsWith("image/") ? safe : "";
   } catch (e) {
     return "";
   }
@@ -64,6 +78,7 @@ const inject = (
 };
 
 module.exports = async (req, res) => {
+  setCommonHeaders(res);
   const limit = rateLimit(req, 120);
   if (!limit.allowed) {
     res.setHeader("Retry-After", String(limit.retryAfter || 60));
@@ -155,8 +170,14 @@ module.exports = async (req, res) => {
   }
 
   try {
-    const shell = await fetch(`${SITE}/index.html`, { redirect: "follow" });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    const shell = await fetch(`${SITE}/index.html`, {
+      redirect: "follow",
+      signal: controller.signal,
+    });
     const html = await shell.text();
+    clearTimeout(timer);
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.setHeader("Cache-Control", "public, max-age=60, s-maxage=300");
     res.status(200).send(

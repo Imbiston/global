@@ -3,7 +3,7 @@
 // (private profiles, blocks, moderation…). No key needed for public data.
 
 const rateLimit = require("../_lib/rateLimit");
-const { siteUrl, getJson } = require("../_lib/site");
+const { siteUrl, getJson, setCommonHeaders } = require("../_lib/site");
 
 const allowCors = (res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
@@ -27,6 +27,7 @@ const toPublicPost = (id, post, SITE) => ({
 });
 
 module.exports = async (req, res) => {
+  setCommonHeaders(res);
   allowCors(res);
   if (req.method === "OPTIONS") {
     res.status(204).end();

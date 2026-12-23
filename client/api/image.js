@@ -3,12 +3,13 @@
 // Used for Open Graph previews (a crawler needs an actual image URL).
 
 const rateLimit = require("./_lib/rateLimit");
-const { getJson } = require("./_lib/site");
+const { getJson, setCommonHeaders } = require("./_lib/site");
 
 const ID_RE = /^[A-Za-z0-9_-]{8,40}$/;
 const MIME_RE = /^image\/(png|jpeg|jpg|webp|gif)$/i;
 
 module.exports = async (req, res) => {
+  setCommonHeaders(res);
   const limit = rateLimit(req, 240);
   if (!limit.allowed) {
     res.setHeader("Retry-After", String(limit.retryAfter || 60));

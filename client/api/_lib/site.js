@@ -15,10 +15,62 @@ const siteUrl = () =>
     ? "https://" + process.env.VERCEL_URL
     : "https://wouaff.web.app");
 
-const getJson = async (path) => {
-  const res = await fetch(`${DATABASE_URL}/${path}.json`);
-  if (!res.ok) return null;
-  return res.json();
+// Reads a public path with a timeout (a hanging request must not hang the
+// function).
+const getJson = async (path, timeoutMs = 5000) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${DATABASE_URL}/${path}.json`, {
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+// --- SSRF protection --------------------------------------------------------
+// Never let a stored URL make the server reach a local/private address.
+const PRIVATE_V4 =
+  /^(0|10|127)\.|^169\.254\.|^172\.(1[6-9]|2\d|3[01])\.|^192\.168\.|^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./;
+
+const isPrivateHost = (hostname) => {
+  const host = String(hostname || "").toLowerCase();
+  if (!host) return true;
+  if (
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host === "metadata.google.internal"
+  ) {
+    return true;
+  }
+  if (PRIVATE_V4.test(host)) return true;
+  if (/^\[?::1\]?$/.test(host)) return true;
+  if (/^\[?f[cd][0-9a-f]{2}:/i.test(host)) return true;
+  if (/^\[?fe80:/i.test(host)) return true;
+  return false;
+};
+
+// Returns the URL if it is a safe public http(s) URL, else "".
+const safeExternalUrl = (value) => {
+  try {
+    const url = new URL(String(value || ""));
+    if (url.protocol !== "http:" && url.protocol !== "https:") return "";
+    if (url.username || url.password) return "";
+    if (isPrivateHost(url.hostname)) return "";
+    return url.href;
+  } catch (e) {
+    return "";
+  }
+};
+
+// Common headers for every JSON/XML answer.
+const setCommonHeaders = (res) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  res.setHeader("Vary", "Origin");
 };
 
 const esc = (value) =>
@@ -46,4 +98,14 @@ const firstImage = (content) => {
   return bare ? bare[0] : "";
 };
 
-module.exports = { DATABASE_URL, siteUrl, getJson, esc, textOf, firstImage };
+module.exports = {
+  DATABASE_URL,
+  siteUrl,
+  getJson,
+  isPrivateHost,
+  safeExternalUrl,
+  setCommonHeaders,
+  esc,
+  textOf,
+  firstImage,
+};

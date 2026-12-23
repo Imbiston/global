@@ -2,7 +2,7 @@
 // Built at request time from the public database indexes, cached at the edge.
 
 const rateLimit = require("./_lib/rateLimit");
-const { siteUrl, getJson, esc } = require("./_lib/site");
+const { siteUrl, getJson, esc, setCommonHeaders } = require("./_lib/site");
 
 const STATIC_PAGES = [
   "/",
@@ -16,6 +16,7 @@ const STATIC_PAGES = [
 ];
 
 module.exports = async (req, res) => {
+  setCommonHeaders(res);
   const limit = rateLimit(req, 30);
   if (!limit.allowed) {
     res.setHeader("Retry-After", String(limit.retryAfter || 60));
