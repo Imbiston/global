@@ -35,6 +35,7 @@ import {
 } from "../helpers/authHelper";
 import { getFollowCounts, getRelationship } from "./follows";
 import { forgetInvite, getRememberedInvite } from "./invites";
+import { logSecurityEvent } from "./securityLog";
 import { refreshCertifications } from "../components/CertifiedBadge";
 import {
   getEligibilityStats,
