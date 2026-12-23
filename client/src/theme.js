@@ -233,7 +233,21 @@ const buildTheme = (mode = "light") =>
         tooltip: {
           fontSize: 12,
           fontWeight: 600,
+          borderRadius: 8,
+          cornerShape: "squircle",
         },
+      },
+    },
+    MuiSnackbar: {
+      styleOverrides: {
+        root: {
+          "& .MuiPaper-root": { cornerShape: "squircle" },
+        },
+      },
+    },
+    MuiDrawer: {
+      styleOverrides: {
+        paper: { cornerShape: "squircle" },
       },
     },
     MuiContainer: {
