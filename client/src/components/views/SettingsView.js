@@ -132,7 +132,7 @@ const SettingsView = () => {
   const { category } = useParams();
   const current = CATEGORIES.find((c) => c.id === category) || CATEGORIES[0];
   const { preference, setPreference } = useContext(ColorModeContext);
-  const { t, langPref, setLangPref } = useI18n();
+  const { t, lang, langPref, setLangPref } = useI18n();
   const [translateDefault, setTranslateDefault] = useState(
     () => readTranslationPrefs().defaultLang
   );
