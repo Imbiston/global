@@ -208,6 +208,29 @@ const buildTheme = (mode = "light") =>
         }),
       },
     },
+    MuiMenuItem: {
+      styleOverrides: {
+        root: ({ theme }) => ({
+          // Rounded item inside every small menu (three dots, right click…).
+          borderRadius: 12,
+          cornerShape: "squircle",
+          margin: "2px 6px",
+          paddingTop: 6,
+          paddingBottom: 6,
+          transition: "background-color 0.15s ease",
+          "&:hover": { backgroundColor: theme.palette.action.hover },
+          "&.Mui-selected": { backgroundColor: theme.palette.action.selected },
+          "&.Mui-selected:hover": {
+            backgroundColor: theme.palette.action.selected,
+          },
+        }),
+      },
+    },
+    MuiMenuList: {
+      styleOverrides: {
+        root: { paddingTop: 4, paddingBottom: 4 },
+      },
+    },
     MuiPopover: {
       styleOverrides: {
         paper: ({ theme }) => ({
