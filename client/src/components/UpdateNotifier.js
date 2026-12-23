@@ -69,10 +69,23 @@ const UpdateNotifier = () => {
           cornerShape: "squircle",
           px: 2,
           alignItems: "center",
-          // Text and icon on the same vertical line.
+          // Icon, text and button on the same vertical line.
+          "& .MuiAlert-icon": {
+            display: "flex",
+            alignItems: "center",
+            py: 0,
+            mr: 1,
+          },
           "& .MuiAlert-message": {
             display: "flex",
             alignItems: "center",
+            py: 0,
+          },
+          "& .MuiAlert-action": {
+            display: "flex",
+            alignItems: "center",
+            pt: 0,
+            pl: 1,
           },
         }}
         action={
