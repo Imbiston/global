@@ -280,6 +280,7 @@ function App() {
             {/* Standalone waiting page, not linked from the app */}
             <Route path="/soon" element={<SoonView />} />
             <Route path="/wiki" element={<WikiView />} />
+            <Route path="/wiki/:section" element={<WikiView />} />
             <Route path="/join/:code" element={<JoinView />} />
             <Route
               path="/notifications"
