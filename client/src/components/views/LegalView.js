@@ -61,9 +61,9 @@ const sections = {
   legal: {
     title: "Legal Notice",
     body: [
-      "Publisher: Global, an independent social network project operated from France. Contact: " + CONTACT + ". Postal address: available on request at the same email.",
+      "Publisher: Global, an independent social network project operated from France by Ewan Cruaud (individual). Contact: " + CONTACT + ". Postal address: available on request at the same email.",
       "Publication director: the person responsible for the Global project.",
-      "Hosting: Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Ireland (Google Firebase / Google Cloud). Website: https://firebase.google.com.",
+      "Hosting: Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Ireland (Google Firebase / Google Cloud) and Vercel Inc., United States (web front-end). Websites: https://firebase.google.com and https://vercel.com.",
       "Intellectual property: the Global name, logo, interface and source code are protected. User-generated content remains the property of its authors.",
       "Personal data: see the Privacy Policy (/privacy). The controller is the Global project and the contact for data requests is " + CONTACT + ".",
       "Abuse, illegal content and security reports: write to " + CONTACT + " with links, screenshots and any useful detail. We can remove content and cooperate with competent authorities. For security vulnerabilities, see /.well-known/security.txt.",
