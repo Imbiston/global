@@ -58,6 +58,23 @@ a:hover {
   }
 }
 
+/* Similar profiles band (auto horizontal scroll) */
+@keyframes similarScroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .similar-track {
+    animation: none !important;
+    overflow-x: auto;
+  }
+}
+
 /* Coming-soon waiting indicator */
 @keyframes soonPulse {
   0%,

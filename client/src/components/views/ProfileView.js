@@ -33,6 +33,7 @@ import Sidebar from "../Sidebar";
 import { PostFeedSkeleton } from "../SkeletonLoader";
 import Navbar from "../Navbar";
 import PostBrowser from "../PostBrowser";
+import SimilarProfiles from "../SimilarProfiles";
 import Profile from "../Profile";
 import ProfileEditDialog from "../ProfileEditDialog";
 import ProfileTabs from "../ProfileTabs";
@@ -314,6 +315,9 @@ const ProfileView = () => {
                 </Box>
               )}
             </Box>
+            {profile && !contentHidden && (
+              <SimilarProfiles uid={profile.user._id || profile.user.userId} />
+            )}
             {profile ? (
               contentHidden ? (
                 <Card sx={{ mt: 2, p: 3, textAlign: "center" }}>
