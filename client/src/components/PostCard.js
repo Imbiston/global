@@ -40,6 +40,7 @@ import {
   Translate,
   TrendUp,
   Sparkle,
+  EyeSlash,
 } from "@phosphor-icons/react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -785,51 +786,47 @@ const PostCard = (props) => {
                       anchorPosition={menuPos || undefined}
                       open={Boolean(menuAnchor) || Boolean(menuPos)}
                       onClose={() => { setMenuAnchor(null); setMenuPos(null); }}
-                      onClick={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        // The menu always closes after an action.
+                        setMenuAnchor(null);
+                        setMenuPos(null);
+                      }}
                     >
-                      {isAuthor || (user && user.isAdmin)
-                        ? [
-                            <MenuItem
-                              key="edit"
-                              onClick={() => {
-                                setMenuAnchor(null); setMenuPos(null);
-                                handleEditPost();
-                              }}
-                            >
-                              <ListItemIcon>
-                                <Edit size={20} />
-                              </ListItemIcon>
-                              {editing
-                                ? t("postCard.cancelEdit")
-                                : t("postCard.editPost")}
-                            </MenuItem>,
-                            <MenuItem
-                              key="delete"
-                              onClick={() => {
-                                setMenuAnchor(null); setMenuPos(null);
-                                handleDeletePost();
-                              }}
-                              sx={{ color: "error.main" }}
-                            >
-                              <ListItemIcon>
-                                <DeleteOutline
-                                  size={20}
-                                  color="#d32f2f"
-                                />
-                              </ListItemIcon>
-                              {t("postCard.deletePost")}
-                            </MenuItem>,
-                          ]
-                        : (
-                            <MenuItem onClick={handleReport} disabled={reported}>
-                              <ListItemIcon>
-                                <Flag size={20} />
-                              </ListItemIcon>
-                              {reported
-                                ? t("postCard.reportSent")
-                                : t("postCard.reportPost")}
-                            </MenuItem>
-                          )}
+                      {/* 1. Edit (author / moderation) */}
+                      {(isAuthor || (user && user.isAdmin)) && (
+                        <MenuItem
+                          onClick={() => {
+                            setMenuAnchor(null); setMenuPos(null);
+                            handleEditPost();
+                          }}
+                        >
+                          <ListItemIcon>
+                            <Edit size={20} />
+                          </ListItemIcon>
+                          {editing
+                            ? t("postCard.cancelEdit")
+                            : t("postCard.editPost")}
+                        </MenuItem>
+                      )}
+
+                      {/* 2. Save */}
+                      {user && (
+                        <MenuItem
+                          onClick={handleToggleSaved}
+                          role="menuitemcheckbox"
+                          aria-checked={saved}
+                        >
+                          <ListItemIcon>
+                            <BookmarkRounded size={20} />
+                          </ListItemIcon>
+                          {saved
+                            ? t("postCard.removeFromSaved")
+                            : t("postCard.savePost")}
+                        </MenuItem>
+                      )}
+
+                      {/* 3. Pin (author only) */}
                       {isAuthor && (
                         <MenuItem onClick={handleTogglePin}>
                           <ListItemIcon>
@@ -840,60 +837,10 @@ const PostCard = (props) => {
                             : t("postCard.pinToProfile")}
                         </MenuItem>
                       )}
-                      {post.edited && (
-                        <MenuItem onClick={handleOpenHistory}>
-                          <ListItemIcon>
-                            <ClockCounterClockwise size={20} />
-                          </ListItemIcon>
-                          {t("postCard.viewEditHistory")}
-                        </MenuItem>
-                      )}
-                      {user && authorUid && authorUid !== user.userId && (
-                        [
-                          <MenuItem key="block" onClick={handleBlock}>
-                            <ListItemIcon>
-                              <Prohibit size={20} />
-                            </ListItemIcon>
-                            {blockedAuthor
-                              ? t("postCard.unblockUser", {
-                                  username: poster.username || "user",
-                                })
-                              : t("postCard.blockUser", {
-                                  username: poster.username || "user",
-                                })}
-                          </MenuItem>,
-                          <MenuItem key="mute" onClick={handleMute}>
-                            <ListItemIcon>
-                              <BellSlash size={20} />
-                            </ListItemIcon>
-                            {mutedAuthor
-                              ? t("postCard.unmuteUser", {
-                                  username: poster.username || "user",
-                                })
-                              : t("postCard.muteUser", {
-                                  username: poster.username || "user",
-                                })}
-                          </MenuItem>
-                        ]
-                      )}
-                      {user && (
-                        <MenuItem
-                          onClick={handleToggleSaved}
-                          role="menuitemcheckbox"
-                          aria-checked={saved}
-                          sx={saved ? { color: "#f5c518" } : undefined}
-                        >
-                          <ListItemIcon>
-                            <BookmarkRounded
-                              size={20}
-                              color={saved ? "#f5c518" : undefined}
-                            />
-                          </ListItemIcon>
-                          {saved
-                            ? t("postCard.removeFromSaved")
-                            : t("postCard.savePost")}
-                        </MenuItem>
-                      )}
+
+                      <Divider sx={{ my: 0.5 }} />
+
+                      {/* 5-7. Quote / share / embed */}
                       {user && (
                         <MenuItem
                           onClick={() => {
@@ -934,12 +881,21 @@ const PostCard = (props) => {
                         </ListItemIcon>
                         {t("postCard.share")}
                       </MenuItem>
-                      <MenuItem onClick={handleNotInterested}>
+                      <MenuItem
+                        onClick={() => {
+                          setMenuAnchor(null); setMenuPos(null);
+                          setEmbedOpen(true);
+                        }}
+                      >
                         <ListItemIcon>
-                          <Prohibit size={20} />
+                          <Code size={20} />
                         </ListItemIcon>
-                        {t("postCard.notInterested")}
+                        {t("postCard.embedPost")}
                       </MenuItem>
+
+                      <Divider sx={{ my: 0.5 }} />
+
+                      {/* 9. Translate */}
                       {post.content && !post.repostOf && (
                         <MenuItem
                           disabled={translating}
@@ -959,17 +915,85 @@ const PostCard = (props) => {
                             : t("post.translate")}
                         </MenuItem>
                       )}
-                      <MenuItem
-                        onClick={() => {
-                          setMenuAnchor(null); setMenuPos(null);
-                          setEmbedOpen(true);
-                        }}
-                      >
-                        <ListItemIcon>
-                          <Code size={20} />
-                        </ListItemIcon>
-                        {t("postCard.embedPost")}
-                      </MenuItem>
+
+                      {/* 10. History: only if the post was really edited */}
+                      {post.edited && (
+                        <MenuItem onClick={handleOpenHistory}>
+                          <ListItemIcon>
+                            <ClockCounterClockwise size={20} />
+                          </ListItemIcon>
+                          {t("postCard.viewEditHistory")}
+                        </MenuItem>
+                      )}
+
+                      {/* 11. Not interested (other users) */}
+                      {user && authorUid !== user.userId && (
+                        <MenuItem onClick={handleNotInterested}>
+                          <ListItemIcon>
+                            <EyeSlash size={20} />
+                          </ListItemIcon>
+                          {t("postCard.notInterested")}
+                        </MenuItem>
+                      )}
+
+                      {/* Existing safety actions, kept */}
+                      {user && authorUid && authorUid !== user.userId && (
+                        <MenuItem onClick={handleBlock}>
+                          <ListItemIcon>
+                            <Prohibit size={20} />
+                          </ListItemIcon>
+                          {blockedAuthor
+                            ? t("postCard.unblockUser", {
+                                username: poster.username || "user",
+                              })
+                            : t("postCard.blockUser", {
+                                username: poster.username || "user",
+                              })}
+                        </MenuItem>
+                      )}
+                      {user && authorUid && authorUid !== user.userId && (
+                        <MenuItem onClick={handleMute}>
+                          <ListItemIcon>
+                            <BellSlash size={20} />
+                          </ListItemIcon>
+                          {mutedAuthor
+                            ? t("postCard.unmuteUser", {
+                                username: poster.username || "user",
+                              })
+                            : t("postCard.muteUser", {
+                                username: poster.username || "user",
+                              })}
+                        </MenuItem>
+                      )}
+                      {!(isAuthor || (user && user.isAdmin)) && (
+                        <MenuItem onClick={handleReport} disabled={reported}>
+                          <ListItemIcon>
+                            <Flag size={20} />
+                          </ListItemIcon>
+                          {reported
+                            ? t("postCard.reportSent")
+                            : t("postCard.reportPost")}
+                        </MenuItem>
+                      )}
+
+                      {/* 13. Delete (author / moderation) */}
+                      {(isAuthor || (user && user.isAdmin)) && (
+                        <>
+                          <Divider sx={{ my: 0.5 }} />
+                          <MenuItem
+                            onClick={() => {
+                              setMenuAnchor(null); setMenuPos(null);
+                              handleDeletePost();
+                            }}
+                            sx={{ color: "error.main" }}
+                          >
+                            <ListItemIcon>
+                              <DeleteOutline size={20} color="#d32f2f" />
+                            </ListItemIcon>
+                            {t("postCard.deletePost")}
+                          </MenuItem>
+                        </>
+                      )}
                     </Menu>
                   </>
                 )}
