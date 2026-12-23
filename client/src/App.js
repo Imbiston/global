@@ -62,6 +62,7 @@ const FollowingView = lazy(() => import("./components/views/FollowingView"));
 const ModerationView = lazy(() => import("./components/views/ModerationView"));
 const SetupView = lazy(() => import("./components/views/SetupView"));
 const SoonView = lazy(() => import("./components/views/SoonView"));
+const WikiView = lazy(() => import("./components/views/WikiView"));
 // Keeps old shared links working: /users/foo -> /@foo, /posts/1 -> /p/1 ...
 const LegacyRedirect = ({ base }) => {
   const params = useParams();
@@ -278,6 +279,7 @@ function App() {
             <Route path="/search" element={<SearchView />} />
             {/* Standalone waiting page, not linked from the app */}
             <Route path="/soon" element={<SoonView />} />
+            <Route path="/wiki" element={<WikiView />} />
             <Route path="/join/:code" element={<JoinView />} />
             <Route
               path="/notifications"

@@ -12,6 +12,7 @@ const STATIC_PAGES = [
   "/terms",
   "/cookies",
   "/legal",
+  "/wiki",
 ];
 
 module.exports = async (req, res) => {
