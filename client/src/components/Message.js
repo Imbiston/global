@@ -2,29 +2,46 @@ import {
   Box,
   Card,
   IconButton,
+  Stack,
   TextField,
   Typography,
   useTheme,
 } from "@mui/material";
 import React, { useRef, useState } from "react";
-import Check from "@mui/icons-material/Check";
-import Close from "@mui/icons-material/Close";
-import DeleteOutline from "@mui/icons-material/DeleteOutline";
-import Edit from "@mui/icons-material/Edit";
+import {
+  Check,
+  X as Close,
+  Trash as DeleteOutline,
+  PencilSimple as Edit,
+  ArrowBendUpLeft as Reply,
+  Smiley,
+} from "@phosphor-icons/react";
 import MsIcon from "./MsIcon";
-import Reply from "@mui/icons-material/Reply";
 import UserAvatar from "./UserAvatar";
 import HorizontalStack from "./util/HorizontalStack";
 import CertRequestCard from "./CertRequestCard";
 import CertBoardCard from "./CertBoardCard";
 import MessageContent from "./MessageContent";
+import { useI18n } from "../helpers/i18n";
+
+const REACTION_CHOICES = ["❤️", "👍", "😂", "😮", "😢"];
+
+const aggregateReactions = (reactions) => {
+  const counts = {};
+  Object.values(reactions || {}).forEach((emoji) => {
+    if (emoji) counts[emoji] = (counts[emoji] || 0) + 1;
+  });
+  return Object.entries(counts);
+};
 
 const Message = (props) => {
   const username = props.conservant.username;
   const message = props.message;
   const theme = useTheme();
+  const { t } = useI18n();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(message.content);
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   // Message actions (reply/edit/delete) stay hidden until revealed:
   // mouse hover on desktop, long-press on touch devices.
@@ -58,7 +75,7 @@ const Message = (props) => {
     };
   } else if (message.direction === "from") {
     styles = {
-      messageColor: theme.palette.grey["100"],
+      messageColor: theme.palette.action.hover,
       justifyContent: "flex-end",
     };
   }
@@ -77,6 +94,7 @@ const Message = (props) => {
         minute: "2-digit",
       })
     : "";
+  const reactionEntries = aggregateReactions(props.reactions);
 
   const actionsBox = (
     <Box
@@ -96,10 +114,39 @@ const Message = (props) => {
         <IconButton
           size="small"
           onClick={() => props.onReply(message)}
-          aria-label="Reply to message"
+          aria-label={t("chat.reply")}
         >
-          <Reply sx={{ fontSize: 14 }} />
+          <Reply size={14} />
         </IconButton>
+      )}
+      {message.id && props.onReact && (
+        <IconButton
+          size="small"
+          onClick={() => setPickerOpen((value) => !value)}
+          aria-label={t("chat.react")}
+        >
+          <Smiley size={14} />
+        </IconButton>
+      )}
+      {pickerOpen && props.onReact && (
+        <Box
+          component="span"
+          sx={{ display: "inline-flex", alignItems: "center", gap: 0.25 }}
+        >
+          {REACTION_CHOICES.map((emoji) => (
+            <IconButton
+              key={emoji}
+              size="small"
+              sx={{ fontSize: 14, p: 0.25, lineHeight: 1 }}
+              onClick={() => {
+                props.onReact(emoji);
+                setPickerOpen(false);
+              }}
+            >
+              {emoji}
+            </IconButton>
+          ))}
+        </Box>
       )}
       {canEdit && (
         <>
@@ -109,17 +156,18 @@ const Message = (props) => {
               setDraft(message.content);
               setEditing(true);
             }}
-            aria-label="Edit message"
+            aria-label={t("chat.edit")}
           >
-            <Edit sx={{ fontSize: 14 }} />
+            <Edit size={14} />
           </IconButton>
           <IconButton
             size="small"
             onClick={() => props.onDelete(message)}
-            aria-label="Delete message"
+            aria-label={t("chat.delete")}
           >
             <DeleteOutline
-              sx={{ fontSize: 14, color: theme.palette.error.main }}
+              size={14}
+              color={theme.palette.error.main}
             />
           </IconButton>
         </>
@@ -141,17 +189,31 @@ const Message = (props) => {
       onTouchCancel={cancelPress}
       onClick={!canHover && revealed ? () => setRevealed(false) : undefined}
     >
-      {isOwn && actionsBox}
+      {actionsBox}
       {message.direction === "to" && (
         <UserAvatar username={username} height={30} width={30} />
       )}
 
+      <Box
+        sx={{
+          display: "flex",
+          flexDirection: "column",
+          alignItems: isOwn ? "flex-end" : "flex-start",
+          minWidth: 0,
+          maxWidth: "100%",
+          width: "100%",
+          mt: props.grouped ? "-30px" : 1,
+        }}
+      >
       <Card
         onContextMenu={(e) => e.preventDefault()}
         onCopy={(e) => e.preventDefault()}
         onDragStart={(e) => e.preventDefault()}
         sx={{
-          borderRadius: "25px",
+          borderRadius: 2,
+          cornerShape: "squircle",
+          maxWidth: "100%",
+          width: "fit-content",
           backgroundColor: styles.messageColor,
           borderWidth: "1px",
           paddingY: "12px",
@@ -174,7 +236,9 @@ const Message = (props) => {
             }}
           >
             <Typography variant="caption" color="primary.main">
-              Replying to @{message.replyTo.pseudo || message.replyTo.from}
+              {t("chat.replyingTo", {
+                username: message.replyTo.pseudo || message.replyTo.from,
+              })}
             </Typography>
             <Typography
               variant="body2"
@@ -191,10 +255,11 @@ const Message = (props) => {
           </Box>
         )}
 
-        {message.certRequest && (
+        {/* Official cards only inside the real @Global bot chat. */}
+        {props.showCertCards && message.certRequest && (
           <CertRequestCard certRequest={message.certRequest} />
         )}
-        {message.certBoard && <CertBoardCard />}
+        {props.showCertCards && message.certBoard && <CertBoardCard />}
 
         {editing ? (
           <HorizontalStack spacing={1} alignItems="center">
@@ -209,7 +274,7 @@ const Message = (props) => {
               autoFocus
             />
             <IconButton size="small" onClick={handleSaveEdit}>
-              <Check sx={{ color: theme.palette.primary.main }} />
+              <Check size={24} color={theme.palette.primary.main} />
             </IconButton>
             <IconButton
               size="small"
@@ -217,13 +282,20 @@ const Message = (props) => {
                 setDraft(message.content);
                 setEditing(false);
               }}
-              aria-label="Cancel edit"
+              aria-label={t("chat.cancelEdit")}
             >
-              <Close />
+              <Close size={24} />
             </IconButton>
           </HorizontalStack>
         ) : (
-          <Typography component="div" sx={{ whiteSpace: "pre-wrap" }}>
+          <Typography
+            component="div"
+            sx={{
+              whiteSpace: "pre-wrap",
+              wordBreak: "break-word",
+              overflowWrap: "anywhere",
+            }}
+          >
             <MessageContent text={message.content} />
             {message.edited && (
               <Typography
@@ -232,13 +304,51 @@ const Message = (props) => {
                 color="text.secondary"
               >
                 {" "}
-                (edited)
+                {t("chat.edited")}
               </Typography>
             )}
           </Typography>
         )}
 
-        {!editing && (
+      </Card>
+        {reactionEntries.length > 0 && (
+          <Stack
+            direction="row"
+            spacing={0.5}
+            sx={{
+              mt: 0.5,
+              flexWrap: "wrap",
+              justifyContent: isOwn ? "flex-end" : "flex-start",
+            }}
+          >
+            {reactionEntries.map(([emoji, count]) => (
+              <Box
+                key={emoji}
+                onClick={() =>
+                  props.onReact &&
+                  props.onReact(props.myReaction === emoji ? null : emoji)
+                }
+                sx={{
+                  cursor: "pointer",
+                  fontSize: 12,
+                  px: 0.75,
+                  py: 0.1,
+                  borderRadius: "999px",
+                  bgcolor:
+                    props.myReaction === emoji
+                      ? "primary.main"
+                      : "action.hover",
+                  color:
+                    props.myReaction === emoji ? "#fff" : "text.secondary",
+                }}
+              >
+                {emoji}
+                {count > 1 ? " " + count : ""}
+              </Box>
+            ))}
+          </Stack>
+        )}
+        {!editing && props.showTime !== false && (
           <Box
             sx={{
               display: "flex",
@@ -275,8 +385,7 @@ const Message = (props) => {
               ))}
           </Box>
         )}
-      </Card>
-      {!isOwn && actionsBox}
+      </Box>
     </HorizontalStack>
   );
 };

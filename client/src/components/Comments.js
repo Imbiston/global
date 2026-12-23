@@ -4,11 +4,13 @@ import React, { useEffect, useState } from "react";
 import Comment from "./Comment";
 import Loading from "./Loading";
 import { getComments } from "../api/posts";
+import { useI18n } from "../helpers/i18n";
 import { useParams } from "react-router-dom";
 import CommentEditor from "./CommentEditor";
 import { CommentFeedSkeleton } from "./SkeletonLoader";
 
 const Comments = () => {
+  const { t } = useI18n();
   const [comments, setComments] = useState(null);
   const [rerender, setRerender] = useState(false);
   const [error, setError] = useState("");
@@ -18,7 +20,7 @@ const Comments = () => {
   const fetchComments = async () => {
     const data = await getComments(params);
     if (data.error) {
-      setError("Failed to fetch comments");
+      setError(t("comment.fetchFailed"));
     } else {
       setComments(data);
     }
@@ -27,6 +29,16 @@ const Comments = () => {
   useEffect(() => {
     fetchComments();
   }, []);
+
+  // Deep link from a notification: scroll to the referenced comment once
+  // the comments are rendered.
+  useEffect(() => {
+    if (!comments) return;
+    const id = (window.location.hash || "").replace(/^#/, "");
+    if (!id) return;
+    const el = document.getElementById(id);
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [comments]);
 
   const findComment = (id) => {
     const stack = [...comments];
@@ -113,7 +125,7 @@ const Comments = () => {
         addComment={addComment}
         removeComment={removeComment}
         replaceComment={replaceComment}
-        label="What are your thoughts on this post?"
+        label={t("comment.thoughtsOnPost")}
       />
 
       {comments.length > 0 ? (
@@ -129,7 +141,7 @@ const Comments = () => {
               depth={0}
             />
           ))}
-          {loading && <Loading />}
+          {loading && <Loading size={22} minHeight={60} />}
         </Box>
       ) : (
         <Box
@@ -140,10 +152,10 @@ const Comments = () => {
         >
           <Box>
             <Typography variant="h5" color="text.secondary" gutterBottom>
-              No comments yet...
+              {t("comment.noneEllipsis")}
             </Typography>
             <Typography variant="body" color="text.secondary">
-              Be the first one to comment!
+              {t("comment.beFirst")}
             </Typography>
           </Box>
         </Box>

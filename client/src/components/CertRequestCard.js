@@ -3,19 +3,22 @@ import React, { useEffect, useState } from "react";
 import { ref, onValue } from "firebase/database";
 import { db } from "../firebase";
 import { isLoggedIn, isStaff } from "../helpers/authHelper";
+import { useI18n } from "../helpers/i18n";
 import { reviewCertificationRequest } from "../api/users";
-import Verified from "@mui/icons-material/Verified";
-import Star from "@mui/icons-material/Star";
-import CheckCircle from "@mui/icons-material/CheckCircle";
-import Cancel from "@mui/icons-material/Cancel";
+import {
+  SealCheck as Verified,
+  Buildings as BusinessIcon,
+  CheckCircle,
+  XCircle as Cancel,
+} from "@phosphor-icons/react";
 import { REASON_LABELS } from "../helpers/certRules";
 
-const GOLD = "#f5b301";
+const BUSINESS_COLOR = "#f5c518";
 
 const STATUS_LABELS = {
-  pending: "Under review",
-  accepted: "Accepted",
-  refused: "Refused",
+  pending: "certRequest.status.pending",
+  accepted: "certRequest.status.accepted",
+  refused: "certRequest.status.refused",
 };
 
 // Card rendered inside a bot message carrying certRequest payload.
@@ -23,12 +26,13 @@ const STATUS_LABELS = {
 // Accept / Refuse buttons while the request is pending.
 const CertRequestCard = ({ certRequest }) => {
   const user = isLoggedIn();
+  const { t } = useI18n();
   const [status, setStatus] = useState(certRequest.status || "pending");
   const [staff, setStaff] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const applicantUid = certRequest.uid;
-  const tier = certRequest.tier === "gold" ? "gold" : "plus";
+  const tier = certRequest.tier === "gold" || certRequest.tier === "verified" ? "business" : "plus";
 
   useEffect(() => {
     if (!applicantUid) return;
@@ -54,7 +58,7 @@ const CertRequestCard = ({ certRequest }) => {
     setBusy(false);
   };
 
-  const isGoldTier = tier === "gold";
+  const isBusinessTier = tier === "business";
 
   return (
     <Box
@@ -62,21 +66,24 @@ const CertRequestCard = ({ certRequest }) => {
         mt: 1,
         p: 1.5,
         borderRadius: 2,
+        cornerShape: "squircle",
         border: "1px solid",
-        borderColor: isGoldTier ? "rgba(245,179,1,0.5)" : "rgba(29,155,240,0.5)",
-        backgroundColor: isGoldTier
+        borderColor: isBusinessTier ? "rgba(245,179,1,0.5)" : "rgba(29,155,240,0.5)",
+        backgroundColor: isBusinessTier
           ? "rgba(245,179,1,0.08)"
           : "rgba(29,155,240,0.08)",
       }}
     >
       <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, mb: 0.5 }}>
-        {isGoldTier ? (
-          <Star sx={{ fontSize: 18, color: GOLD }} />
+        {isBusinessTier ? (
+          <BusinessIcon size={18} color={BUSINESS_COLOR} />
         ) : (
-          <Verified sx={{ fontSize: 18, color: "#1d9bf0" }} />
+          <Verified size={18} color="#1976d2" />
         )}
         <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-          {tier === "gold" ? "Colibri Gold" : "Colibri Plus"} application
+          {isBusinessTier
+            ? t("certRequest.applicationBusiness")
+            : t("certRequest.applicationPlus")}
         </Typography>
       </Box>
       <Typography variant="caption" color="text.secondary">
@@ -86,7 +93,9 @@ const CertRequestCard = ({ certRequest }) => {
       {certRequest.reason && (
         <Box sx={{ mt: 1 }}>
           <Typography variant="caption" sx={{ fontWeight: 700, display: "block" }}>
-            Reason: {REASON_LABELS[certRequest.reason] || certRequest.reason}
+            {t("certRequest.reason", {
+              reason: REASON_LABELS[certRequest.reason] || certRequest.reason,
+            })}
           </Typography>
           {certRequest.proofs && certRequest.proofs.details && (
             <Typography variant="body2" sx={{ mt: 0.5 }}>
@@ -95,29 +104,52 @@ const CertRequestCard = ({ certRequest }) => {
           )}
           {certRequest.proofs &&
             Array.isArray(certRequest.proofs.links) &&
-            certRequest.proofs.links.map((link, i) => (
-              <Typography
-                key={i}
-                variant="caption"
-                component="a"
-                href={link}
-                target="_blank"
-                rel="noopener noreferrer"
-                sx={{ display: "block", color: "primary.main", wordBreak: "break-all" }}
-              >
-                {link}
-              </Typography>
-            ))}
+            certRequest.proofs.links.map((link, i) => {
+              // Applicant-provided: only http(s) may become a clickable link.
+              const safe = /^https?:\/\//i.test(String(link || ""));
+              return (
+                <Typography
+                  key={i}
+                  variant="caption"
+                  {...(safe
+                    ? {
+                        component: "a",
+                        href: link,
+                        target: "_blank",
+                        rel: "noopener noreferrer",
+                      }
+                    : {})}
+                  sx={{
+                    display: "block",
+                    color: safe ? "primary.main" : "text.secondary",
+                    wordBreak: "break-all",
+                  }}
+                >
+                  {link}
+                </Typography>
+              );
+            })}
           {certRequest.proofs && certRequest.proofs.website && (
             <Typography
               variant="caption"
-              component="a"
-              href={certRequest.proofs.website}
-              target="_blank"
-              rel="noopener noreferrer"
-              sx={{ display: "block", color: "primary.main", fontWeight: 700, wordBreak: "break-all" }}
+              {...(/^https?:\/\//i.test(String(certRequest.proofs.website))
+                ? {
+                    component: "a",
+                    href: certRequest.proofs.website,
+                    target: "_blank",
+                    rel: "noopener noreferrer",
+                  }
+                : {})}
+              sx={{
+                display: "block",
+                color: "primary.main",
+                fontWeight: 700,
+                wordBreak: "break-all",
+              }}
             >
-              Official site: {certRequest.proofs.website}
+              {t("certRequest.officialSite", {
+                website: certRequest.proofs.website,
+              })}
             </Typography>
           )}
         </Box>
@@ -126,7 +158,7 @@ const CertRequestCard = ({ certRequest }) => {
       <Box sx={{ mt: 1, display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
         <Chip
           size="small"
-          label={STATUS_LABELS[status] || status}
+          label={STATUS_LABELS[status] ? t(STATUS_LABELS[status]) : status}
           color={
             status === "accepted"
               ? "success"
@@ -139,39 +171,39 @@ const CertRequestCard = ({ certRequest }) => {
 
         {staff && status === "pending" && (
           <>
-            <Tooltip title="Approve application">
+            <Tooltip title={t("certRequest.approve")}>
               <span>
                 <IconButton
                   size="small"
                   disabled={busy}
                   onClick={() => handleReview(true)}
-                  aria-label="Approve certification request"
+                  aria-label={t("certRequest.approveAria")}
                   sx={{
-                    color: "#00ba7c",
+                    color: "#2e7d32",
                     border: "1px solid",
                     borderColor: "rgba(0,186,124,0.5)",
                     "&:hover": { backgroundColor: "rgba(0,186,124,0.12)" },
                   }}
                 >
-                  <CheckCircle sx={{ fontSize: 20 }} />
+                  <CheckCircle size={20} />
                 </IconButton>
               </span>
             </Tooltip>
-            <Tooltip title="Reject application">
+            <Tooltip title={t("certRequest.reject")}>
               <span>
                 <IconButton
                   size="small"
                   disabled={busy}
                   onClick={() => handleReview(false)}
-                  aria-label="Reject certification request"
+                  aria-label={t("certRequest.rejectAria")}
                   sx={{
-                    color: "#f4212e",
+                    color: "#d32f2f",
                     border: "1px solid",
                     borderColor: "rgba(244,33,46,0.5)",
                     "&:hover": { backgroundColor: "rgba(244,33,46,0.12)" },
                   }}
                 >
-                  <Cancel sx={{ fontSize: 20 }} />
+                  <Cancel size={20} />
                 </IconButton>
               </span>
             </Tooltip>

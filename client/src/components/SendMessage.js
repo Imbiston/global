@@ -7,14 +7,19 @@ import {
   Typography,
 } from "@mui/material";
 import React, { useEffect, useState } from "react";
-import Close from "@mui/icons-material/Close";
+import { X as Close } from "@phosphor-icons/react";
 import HorizontalStack from "./util/HorizontalStack";
+import ImageUploadButton from "./ImageUploadButton";
+import GifPicker from "./GifPicker";
+import EmojiPickerButton from "./EmojiPickerButton";
+import { useI18n } from "../helpers/i18n";
 
 // Unsent drafts are kept per conversation (module-level so they survive
 // conversation switches and Messages remounts), cleared on send.
 const drafts = new Map();
 
 const SendMessage = (props) => {
+  const { t } = useI18n();
   const draftKey = props.draftKey || "default";
   const [content, setContent] = useState(() => drafts.get(draftKey) || "");
 
@@ -31,6 +36,13 @@ const SendMessage = (props) => {
       drafts.delete(draftKey);
     }
   };
+
+  const insertImage = (url, alt = "") => {
+    const sep = content && !content.endsWith("\n") ? "\n" : "";
+    updateContent(`${content}${sep}![${alt}](${url})\n`);
+  };
+
+  const insertEmoji = (emoji) => updateContent(content + emoji);
 
   const handleSendMessage = () => {
     props.onSendMessage(content);
@@ -52,7 +64,8 @@ const SendMessage = (props) => {
             bgcolor: "background.paper",
             border: "1px solid",
             borderColor: "divider",
-            borderRadius: 1,
+            borderRadius: 2,
+            cornerShape: "squircle",
             px: 1.5,
             py: 0.75,
           }}
@@ -64,7 +77,9 @@ const SendMessage = (props) => {
           >
             <Box sx={{ minWidth: 0 }}>
               <Typography variant="caption" color="primary.main">
-                Replying to @{props.replyTo.sender.username}
+                {t("chat.replyingTo", {
+                  username: props.replyTo.sender.username,
+                })}
               </Typography>
               <Typography
                 variant="body2"
@@ -83,9 +98,9 @@ const SendMessage = (props) => {
             <IconButton
               size="small"
               onClick={props.onCancelReply}
-              aria-label="Cancel reply"
+              aria-label={t("chat.cancelReply")}
             >
-              <Close />
+              <Close size={24} />
             </IconButton>
           </HorizontalStack>
         </Box>
@@ -95,31 +110,28 @@ const SendMessage = (props) => {
           {props.notice}
         </Typography>
       )}
-      <HorizontalStack>
+      <HorizontalStack spacing={1} alignItems="center">
+        <ImageUploadButton onUploaded={insertImage} />
+        <GifPicker onSelect={insertImage} />
         <TextField
           onChange={(e) => {
             updateContent(e.target.value);
             props.onTyping && props.onTyping();
           }}
-          label="Send a message..."
+          label={t("chat.sendPlaceholder")}
           fullWidth
           value={content}
           autoComplete="off"
           size="small"
           disabled={props.disabled}
+          inputProps={{ maxLength: 4000 }}
           onKeyPress={(e) => {
             if (e.key === "Enter" && content.length > 0 && !props.disabled) {
               handleSendMessage();
             }
           }}
         />
-
-        <Button
-          onClick={handleSendMessage}
-          disabled={content.length === 0 || props.disabled}
-        >
-          Send
-        </Button>
+        <EmojiPickerButton onSelect={insertEmoji} />
       </HorizontalStack>
     </Box>
   );

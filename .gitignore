@@ -1,4 +1,6 @@
 .env
+.env.*
+!.env.example
 node_modules/
 client/node_modules/
 client/build/
@@ -8,3 +10,14 @@ dist/
 nul
 *.log
 .DS_Store
+
+# Generated artifacts
+client/build-inline/
+*.zip
+
+# Local admin credentials - never commit
+admin/serviceAccount.json
+serviceAccount*.json
+firebase-adminsdk*.json
+*.pem
+*.key

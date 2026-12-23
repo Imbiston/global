@@ -1,3 +1,103 @@
+.post-card {
+  /* Off-screen posts are skipped until they are scrolled into view. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
+}
+
+/* Post action icons (like, comment, view, repost, share) a bit smaller. */
+.post-actions svg {
+  font-size: 22px !important;
+  color: #5a5f66;
+}
+
+.post-actions svg,
+.post-actions .MuiTypography-root {
+  transition: color 0.15s ease;
+}
+
+/* Order the action row like the reference: comment, repost, like, views
+   on the left; share stays at the end. */
+.post-actions > *:nth-child(1) {
+  order: 3; /* like */
+}
+.post-actions > *:nth-child(2) {
+  order: 1; /* comment */
+}
+.post-actions > *:nth-child(3) {
+  order: 4; /* views */
+}
+.post-actions > *:nth-child(4) {
+  order: 2; /* repost */
+}
+.post-actions > *:nth-child(5) {
+  order: 7; /* share */
+}
+.post-actions > *:nth-child(-n + 4) {
+  padding: 0 20px;
+}
+
+.post-actions > *:nth-child(6) {
+  order: 6; /* bookmark */
+}
+.post-actions > *:nth-child(7) {
+  order: 8; /* three dots */
+}
+
+/* The options button now lives in the action row. */
+.post-card .header-post-menu {
+  display: none !important;
+}
+.post-actions > *:nth-child(6):hover svg {
+  color: #f5c518;
+}
+
+/* Group the actions: tight cluster on the left, the other on the right. */
+.post-actions > * {
+  flex: 0 0 auto !important;
+  min-width: 0 !important;
+  padding: 0 8px;
+}
+
+.post-actions > *:nth-child(6) {
+  margin-left: auto; /* bookmark starts the right cluster */
+}
+
+/* Post action icons take the brand color on hover; an active icon keeps
+   its own inline color (inline style wins over this rule). */
+.post-actions > *:nth-child(1):hover svg,
+.post-actions > *:nth-child(1):hover .MuiTypography-root {
+  color: #d32f2f; /* like */
+}
+.post-actions > *:nth-child(2):hover svg,
+.post-actions > *:nth-child(2):hover .MuiTypography-root {
+  color: #1976d2; /* comment */
+}
+.post-actions > *:nth-child(3):hover svg,
+.post-actions > *:nth-child(3):hover .MuiTypography-root {
+  color: #6b7280; /* views */
+}
+.post-actions > *:nth-child(4):hover svg,
+.post-actions > *:nth-child(4):hover .MuiTypography-root {
+  color: #2e7d32; /* repost */
+}
+.post-actions > *:nth-child(5):hover svg,
+.post-actions > *:nth-child(5):hover .MuiTypography-root {
+  color: #0288d1; /* share */
+}
+
+.post-actions .MuiTypography-subtitle2 {
+  font-size: 13px;
+}
+
+/* Global Plus promo card in the right rail uses the brand blue. */
+.right-rail .promo-plus {
+  background-color: #1976d2 !important;
+  color: #ffffff;
+}
+.right-rail .promo-plus .MuiTypography-root {
+  color: #ffffff;
+}
+
 .post-card .primary .content {
   -webkit-mask-image: linear-gradient(black 175px, transparent 250px);
   mask-image: linear-gradient(black 175px, transparent 250px);

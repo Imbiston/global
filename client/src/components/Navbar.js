@@ -13,14 +13,16 @@ import React, { useEffect, useRef, useState } from "react";
 import MsIcon from "./MsIcon";
 import { Link, useNavigate } from "react-router-dom";
 import { isLoggedIn, logoutUser } from "../helpers/authHelper";
+import { useI18n } from "../helpers/i18n";
 import { ref, onValue } from "firebase/database";
 import { db } from "../firebase";
 import Logo from "./Logo";
-import Search from "@mui/icons-material/Search";
+import { MagnifyingGlass } from "@phosphor-icons/react";
 import UserAvatar from "./UserAvatar";
 import HorizontalStack from "./util/HorizontalStack";
 
-const Navbar = () => {
+const Navbar = ({ hideOnLg = false }) => {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const user = isLoggedIn();
   const theme = useTheme();
@@ -61,7 +63,9 @@ const Navbar = () => {
       ref(db, `postit/hiddenChats/${user.userId}`),
       (snap) => {
         const ids = new Set();
-        snap.forEach((child) => ids.add(child.key));
+        snap.forEach((child) => {
+          ids.add(child.key);
+        });
         hiddenChatIdsRef.current = ids;
       }
     );
@@ -85,8 +89,8 @@ const Navbar = () => {
             document.hidden
           ) {
             try {
-              new Notification("Colibri", {
-                body: "You have a new message",
+              new Notification("Global", {
+                body: t("nav.newMessage"),
                 icon: "/logo.png",
               });
             } catch (e) {}
@@ -122,7 +126,7 @@ const Navbar = () => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    navigate("/search?" + new URLSearchParams({ search }));
+    navigate("/search?" + new URLSearchParams({ q: search }));
   };
 
   const handleSearchIcon = (e) => {
@@ -130,7 +134,16 @@ const Navbar = () => {
   };
 
   return (
-    <Stack mb={2}>
+    <Stack
+      mb={2}
+      className="top-nav"
+      sx={{
+        borderBottom: 1,
+        borderColor: "divider",
+        pb: 1,
+        display: hideOnLg ? { xs: "none", md: "none", lg: "none" } : { xs: "none", md: "flex", lg: "none" },
+      }}
+    >
       <Stack
         direction="row"
         alignItems="center"
@@ -142,14 +155,18 @@ const Navbar = () => {
         spacing={!mobile ? 2 : 0}
       >
         <HorizontalStack>
-          <Logo height={mobile ? 32 : 44} onClick={() => navigate("/")} />
+          <Logo
+            height={mobile ? 30 : 44}
+            showText={!mobile}
+            onClick={() => navigate("/")}
+          />
         </HorizontalStack>
 
         {!navbarWidth && (
           <Box component="form" onSubmit={handleSubmit}>
             <TextField
               size="small"
-              label="Search for posts..."
+              label={t("nav.searchPosts")}
               sx={{ flexGrow: 1, maxWidth: 300 }}
               onChange={handleChange}
               value={search}
@@ -159,23 +176,23 @@ const Navbar = () => {
 
         <HorizontalStack>
           {mobile && (
-            <IconButton onClick={handleSearchIcon} aria-label="Search">
-              <Search />
+            <IconButton onClick={handleSearchIcon} aria-label={t("nav.search")}>
+              <MagnifyingGlass size={24} />
             </IconButton>
           )}
 
-          <IconButton component={Link} to={"/"} aria-label="Home">
+          <IconButton component={Link} to={"/"} aria-label={t("nav.home")}>
             <MsIcon name="home" />
           </IconButton>
           {user ? (
             <>
               <IconButton
                 component={Link}
-                to={"/messenger"}
+                to={"/messages"}
                 aria-label={
                   unreadCount > 0
-                    ? `Messenger, ${unreadCount} unread messages`
-                    : "Messenger"
+                    ? t("nav.messengerUnread", { count: unreadCount })
+                    : t("nav.messages")
                 }
               >
                 <Badge badgeContent={unreadCount} color="error">
@@ -184,8 +201,15 @@ const Navbar = () => {
               </IconButton>
               <IconButton
                 component={Link}
-                to={"/users/" + username}
-                aria-label="Your profile"
+                to={"/following"}
+                aria-label={t("nav.following")}
+              >
+                <MsIcon name="group" />
+              </IconButton>
+              <IconButton
+                component={Link}
+                to={"/@" + username}
+                aria-label={t("common.yourProfile")}
               >
                 <UserAvatar width={30} height={30} username={user.username} />
               </IconButton>
@@ -193,11 +217,11 @@ const Navbar = () => {
                 onClick={handleLogout}
                 sx={{ display: { xs: "none", sm: "inline-flex" }, minWidth: 80 }}
               >
-                Logout
+                {t("nav.logout")}
               </Button>
               <IconButton
                 onClick={handleLogout}
-                aria-label="Logout"
+                aria-label={t("nav.logout")}
                 sx={{ display: { xs: "inline-flex", sm: "none" } }}
               >
                 <MsIcon name="logout" />
@@ -206,10 +230,10 @@ const Navbar = () => {
           ) : (
             <>
               <Button variant="text" sx={{ minWidth: 80 }} href="/signup">
-                Sign Up
+                {t("auth.signup")}
               </Button>
               <Button variant="text" sx={{ minWidth: 65 }} href="/login">
-                Login
+                {t("auth.login")}
               </Button>
             </>
           )}
@@ -219,7 +243,7 @@ const Navbar = () => {
         <Box component="form" onSubmit={handleSubmit} mt={2}>
           <TextField
             size="small"
-            label="Search for posts..."
+            label={t("nav.searchPosts")}
             fullWidth
             onChange={handleChange}
             value={search}

@@ -1,28 +1,26 @@
-import {
-  Avatar,
-  Card,
-  Divider,
-  IconButton,
-  Stack,
-  Typography,
-} from "@mui/material";
+import { Card, IconButton, Stack, Typography } from "@mui/material";
 import React, { useEffect, useState } from "react";
-import PersonOutline from "@mui/icons-material/PersonOutline";
-import Refresh from "@mui/icons-material/Refresh";
-import { Link } from "react-router-dom";
+import { User as PersonOutline, ArrowsClockwise as Refresh } from "@phosphor-icons/react";
 import { getRecommendedUsers } from "../api/users";
+import { useI18n } from "../helpers/i18n";
 import { UserFeedSkeleton } from "./SkeletonLoader";
-import UserAvatar from "./UserAvatar";
-import HorizontalStack from "./util/HorizontalStack";
 import UserEntry from "./UserEntry";
+import HorizontalStack from "./util/HorizontalStack";
 
 const FindUsers = () => {
+  const { t } = useI18n();
   const [loading, setLoading] = useState(true);
   const [users, setUsers] = useState(null);
 
   const fetchUsers = async () => {
     setLoading(true);
-    const data = await getRecommendedUsers({ size: 5 });
+    const startedAt = Date.now();
+    const data = await getRecommendedUsers({ size: 3 });
+    // Keep the skeleton visible for a moment, even when the load is instant.
+    const elapsed = Date.now() - startedAt;
+    if (elapsed < 500) {
+      await new Promise((resolve) => setTimeout(resolve, 500 - elapsed));
+    }
     setLoading(false);
     setUsers(data);
   };
@@ -41,25 +39,28 @@ const FindUsers = () => {
         <HorizontalStack justifyContent="space-between">
           <HorizontalStack>
             <PersonOutline />
-            <Typography>Suggested for you</Typography>
+            <Typography>{t("sidebar.suggested")}</Typography>
           </HorizontalStack>
           <IconButton
-            sx={{ padding: 0 }}
+            sx={{ padding: 0, "&:hover": { bgcolor: "transparent", color: "#fff" } }}
             disabled={loading}
             onClick={handleClick}
-            aria-label="Refresh suggestions"
+            aria-label={t("sidebar.refreshSuggestions")}
           >
-            <Refresh />
+            <Refresh size={24} />
           </IconButton>
         </HorizontalStack>
 
-        <Divider />
 
         {loading ? (
-          <UserFeedSkeleton />
+          <UserFeedSkeleton count={3} />
         ) : (
-          users &&
-          users.map((user) => <UserEntry user={user} key={user.username} />)
+          <Stack>
+            {users &&
+              users.map((user) => (
+                <UserEntry user={user} key={user.username} />
+              ))}
+          </Stack>
         )}
       </Stack>
     </Card>

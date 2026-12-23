@@ -1,5 +1,49 @@
-# https://www.robotstxt.org/robotstxt.html
+# Global - robots.txt
+# Search engines and answer engines are welcome; training crawlers are not.
+
+# --- AI training crawlers: blocked ---
+User-agent: GPTBot
+Disallow: /
+
+User-agent: ClaudeBot
+Disallow: /
+
+User-agent: Google-Extended
+Disallow: /
+
+User-agent: Applebot-Extended
+Disallow: /
+
+User-agent: CCBot
+Disallow: /
+
+User-agent: Bytespider
+Disallow: /
+
+# --- AI search / answer engines: allowed (generative engine optimization) ---
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
+# --- Everyone else ---
 User-agent: *
-Disallow:
+Disallow: /settings
+Disallow: /messages
+Disallow: /messenger
+Disallow: /notifications
+Disallow: /saved
+Disallow: /moderation
+Disallow: /setup
+Disallow: /verify-email
+Disallow: /join/
+Disallow: /__bot_trap
 
 Sitemap: https://wouaff.web.app/sitemap.xml

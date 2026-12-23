@@ -2,11 +2,20 @@ import { Button, Tooltip } from "@mui/material";
 import React, { useEffect, useState } from "react";
 import MsIcon from "./MsIcon";
 import { followUser, unfollowUser, isFollowing } from "../api/follows";
+import { notifyUser } from "../api/notifications";
 import { isLoggedIn } from "../helpers/authHelper";
+import { invalidateMediaVisibility } from "./UserAvatar";
+import { useI18n } from "../helpers/i18n";
 
 // allowUnfollow: only on the user's profile page — everywhere else the
 // button disappears once the user is followed.
-const FollowButton = ({ targetUid, size = "small", allowUnfollow = false }) => {
+const FollowButton = ({
+  targetUid,
+  size = "small",
+  allowUnfollow = false,
+  onChange,
+}) => {
+  const { t } = useI18n();
   const user = isLoggedIn();
   const [following, setFollowing] = useState(false);
   const [checked, setChecked] = useState(false);
@@ -57,10 +66,18 @@ const FollowButton = ({ targetUid, size = "small", allowUnfollow = false }) => {
     setLoading(false);
     if (result && result.error) {
       setFollowing(previous);
-    } else if (!previous && !allowUnfollow) {
-      // Brief "Following" confirmation, then the button disappears
-      setJustFollowed(true);
-      setTimeout(() => setJustFollowed(false), 1050);
+    } else {
+      // Media visibility can change the moment the follow relationship does.
+      invalidateMediaVisibility();
+      if (onChange) onChange(!previous);
+      if (!previous) {
+        notifyUser(targetUid, { type: "follow" });
+        if (!allowUnfollow) {
+          // Brief "Following" confirmation, then the button disappears
+          setJustFollowed(true);
+          setTimeout(() => setJustFollowed(false), 1050);
+        }
+      }
     }
   };
 
@@ -73,7 +90,7 @@ const FollowButton = ({ targetUid, size = "small", allowUnfollow = false }) => {
       );
     }
     return (
-      <Tooltip title={following ? "Unfollow" : "Follow"} arrow>
+      <Tooltip title={following ? t("follow.unfollow") : t("follow.follow")} arrow>
         <span
           onClick={handleClick}
           style={{
@@ -99,7 +116,7 @@ const FollowButton = ({ targetUid, size = "small", allowUnfollow = false }) => {
         sx={{ minWidth: 90, textTransform: "none" }}
         startIcon={<MsIcon name="check_circle" size={18} />}
       >
-        Following
+        {t("follow.following")}
       </Button>
     );
   }
@@ -113,7 +130,7 @@ const FollowButton = ({ targetUid, size = "small", allowUnfollow = false }) => {
       onClick={handleClick}
       sx={{ minWidth: 90, textTransform: "none" }}
     >
-      {following ? "Following" : "Follow"}
+      {following ? t("follow.following") : t("follow.follow")}
     </Button>
   );
 };

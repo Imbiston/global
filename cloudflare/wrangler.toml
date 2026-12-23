@@ -1,0 +1,9 @@
+name = "wouaff-bot-gate"
+main = "bot-gate-worker.js"
+compatibility_date = "2026-01-01"
+
+# Remplace REPLACE_WITH_ZONE_ID par l'ID de ta zone Cloudflare
+# et colibri.xo.je par le domaine que tu veux protéger.
+routes = [
+  { pattern = "colibri.xo.je/*", zone_id = "REPLACE_WITH_ZONE_ID" }
+]

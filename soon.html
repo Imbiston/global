@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#1976d2" />
+    <meta name="robots" content="noindex" />
+    <!-- Tab icon from the site URL, not a local file -->
+    <link rel="icon" type="image/png" href="https://wouaff.web.app/logo.png" />
+    <title>Bientôt disponible · Global</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0d1117;
+        --blue: #1976d2;
+        --text: #f5f6fa;
+        --muted: #929bad;
+        --radius: 26px;
+        --border: 6px;
+        --notch-h: 40px;
+        --notch-w: 148px;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font-family: "Nunito", "Segoe UI", system-ui, -apple-system, sans-serif;
+        display: flex;
+        min-height: 100dvh;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      /* ---------- Left: waiting message ---------- */
+      .left {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 32px 40px;
+        overflow-y: auto;
+      }
+      .soon {
+        max-width: 480px;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 20px;
+      }
+      .logo {
+        width: 76px;
+        height: 76px;
+        object-fit: contain;
+      }
+      h1 {
+        margin: 0;
+        font-family: "Lexend", "Nunito", sans-serif;
+        font-weight: 800;
+        font-size: clamp(34px, 4vw, 44px);
+        line-height: 1.15;
+      }
+      p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 20px;
+        line-height: 1.5;
+      }
+      .bar {
+        margin-top: 8px;
+        width: 72px;
+        height: 6px;
+        border-radius: 999px;
+        background: var(--blue);
+        animation: pulse 1.8s ease-in-out infinite;
+      }
+      @keyframes pulse {
+        0%,
+        100% {
+          opacity: 0.35;
+          transform: scaleX(0.7);
+        }
+        50% {
+          opacity: 1;
+          transform: scaleX(1);
+        }
+      }
+
+      /* ---------- Right: brand panel ---------- */
+      .panel {
+        flex: 1;
+        position: relative;
+        margin: 32px;
+      }
+      .surface {
+        position: absolute;
+        inset: 0;
+        border-radius: var(--radius);
+        overflow: hidden;
+        background: var(--blue);
+        box-shadow: 0 10px 12px -8px rgba(0, 0, 0, 0.5),
+          0 0 0 var(--border) var(--bg);
+      }
+      .surface iframe {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: calc(100% - 48px);
+        max-width: 560px;
+        height: 230px;
+        border: 0;
+        border-radius: 16px;
+        color-scheme: normal;
+      }
+
+      /* Drifting Global logos */
+      .drift {
+        position: absolute;
+        pointer-events: none;
+        animation-name: drift;
+        animation-timing-function: ease-in-out;
+        animation-iteration-count: infinite;
+        animation-direction: alternate;
+      }
+      .drift img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        display: block;
+        filter: brightness(0) invert(1);
+      }
+      @keyframes drift {
+        from {
+          transform: translate3d(0, 0, 0) rotate(var(--rot, 0deg));
+        }
+        to {
+          transform: translate3d(var(--dx, 40px), var(--dy, -30px), 0)
+            rotate(calc(var(--rot, 0deg) + var(--dr, 6deg)));
+        }
+      }
+
+      /* ---------- Signature notch, merged into the outline ---------- */
+      .notch {
+        position: absolute;
+        top: calc(-1 * var(--border));
+        right: calc(-1 * var(--border));
+        width: var(--notch-w);
+        height: var(--notch-h);
+        background: var(--bg);
+        border-top-right-radius: 32px;
+        border-bottom-left-radius: var(--radius);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        z-index: 4;
+      }
+      .notch img {
+        width: 27px;
+        height: 27px;
+        object-fit: contain;
+      }
+      .notch span {
+        font-family: "Lexend", "Nunito", sans-serif;
+        font-weight: 800;
+        font-size: 18px;
+        line-height: 1;
+        color: var(--text);
+      }
+      .corner {
+        position: absolute;
+        width: var(--notch-h);
+        height: var(--notch-h);
+        background: var(--bg);
+        border-radius: 50% 0 50% 50%;
+        -webkit-mask: radial-gradient(
+          circle at center,
+          transparent 21px,
+          #000 21px
+        );
+        mask: radial-gradient(circle at center, transparent 21px, #000 21px);
+        z-index: 3;
+        pointer-events: none;
+      }
+
+      @media (max-width: 899px) {
+        .panel {
+          display: none;
+        }
+        .left {
+          padding: 24px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .bar,
+        .drift {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Left half: the waiting message -->
+    <div class="left">
+      <div class="soon">
+        <img
+          class="logo"
+          data-logo="/logo.png"
+          src="https://wouaff.web.app/logo.png"
+          alt="Global"
+          onerror="this.style.display='none'"
+        />
+        <h1>Bientôt disponible</h1>
+        <p>Quelque chose de nouveau arrive. Merci de ta patience.</p>
+        <div class="bar" aria-hidden="true"></div>
+      </div>
+    </div>
+
+    <!-- Right half: same brand panel as the login page -->
+    <div class="panel">
+      <div class="surface">
+        <iframe
+          src="https://wouaff.web.app/embed/p/-P9OSGinhxGSslkkofI8?theme=auto"
+          loading="lazy"
+          scrolling="no"
+          title="Global post"
+        ></iframe>
+
+        <div
+          class="drift"
+          style="top:-4%; left:-2%; width:220px; height:220px; opacity:0.12; --rot:-18deg; --dx:60px; --dy:-48px; --dr:-6deg; animation-duration:26s; animation-delay:-3s;"
+        >
+          <img data-logo="/global-avatar.png" src="https://wouaff.web.app/global-avatar.png" alt="" />
+        </div>
+        <div
+          class="drift"
+          style="top:8%; left:52%; width:90px; height:90px; opacity:0.16; --rot:12deg; --dx:-60px; --dy:48px; --dr:6deg; animation-duration:15s; animation-delay:-7s;"
+        >
+          <img data-logo="/global-avatar.png" src="https://wouaff.web.app/global-avatar.png" alt="" />
+        </div>
+        <div
+          class="drift"
+          style="top:-2%; left:78%; width:150px; height:150px; opacity:0.14; --rot:8deg; --dx:50px; --dy:40px; --dr:-4deg; animation-duration:20s; animation-delay:-11s;"
+        >
+          <img data-logo="/global-avatar.png" src="https://wouaff.web.app/global-avatar.png" alt="" />
+        </div>
+        <div
+          class="drift"
+          style="top:52%; left:-6%; width:180px; height:180px; opacity:0.12; --rot:-8deg; --dx:70px; --dy:-50px; --dr:8deg; animation-duration:24s; animation-delay:-5s;"
+        >
+          <img data-logo="/global-avatar.png" src="https://wouaff.web.app/global-avatar.png" alt="" />
+        </div>
+        <div
+          class="drift"
+          style="top:56%; left:84%; width:70px; height:70px; opacity:0.18; --rot:30deg; --dx:-50px; --dy:40px; --dr:-8deg; animation-duration:13s; animation-delay:-2s;"
+        >
+          <img data-logo="/global-avatar.png" src="https://wouaff.web.app/global-avatar.png" alt="" />
+        </div>
+        <div
+          class="drift"
+          style="top:76%; left:60%; width:200px; height:200px; opacity:0.11; --rot:15deg; --dx:-60px; --dy:-40px; --dr:5deg; animation-duration:28s; animation-delay:-9s;"
+        >
+          <img data-logo="/global-avatar.png" src="https://wouaff.web.app/global-avatar.png" alt="" />
+        </div>
+      </div>
+
+      <div class="notch">
+        <img data-logo="/global-avatar.png" src="https://wouaff.web.app/global-avatar.png" alt="" />
+        <span>Global</span>
+      </div>
+      <div  
+        class="corner"
+        style="top: calc(-1 * var(--border)); right: calc(var(--notch-w) - var(--border));"
+      ></div>
+      <div
+        class="corner"
+        style="top: calc(var(--notch-h) - var(--border)); right: calc(-1 * var(--border));"
+      ></div>
+    </div>
+    <script>
+      // Every logo is fetched from the live site URL (no local file).
+      // Change SITE once to point all logos to another domain.
+      (function () {
+        var SITE = "https://wouaff.web.app";
+        document.querySelectorAll("img[data-logo]").forEach(function (img) {
+          img.src = SITE + img.getAttribute("data-logo");
+        });
+      })();
+    </script>
+  </body>
+</html>

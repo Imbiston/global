@@ -3,13 +3,16 @@ import { Box } from "@mui/system";
 import React, { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { createComment } from "../api/posts";
+import { notifyUser } from "../api/notifications";
 import { isLoggedIn } from "../helpers/authHelper";
+import { useI18n } from "../helpers/i18n";
 import ErrorAlert from "./ErrorAlert";
 import MarkdownEditor from "./MarkdownEditor";
-import MarkdownHelp from "./MarkdownHelp";
 import ImageUploadButton from "./ImageUploadButton";
 import GifPicker from "./GifPicker";
+import EmojiPickerButton from "./EmojiPickerButton";
 import HorizontalStack from "./util/HorizontalStack";
+import UserAvatar from "./UserAvatar";
 
 const CommentEditor = ({
   label,
@@ -19,6 +22,7 @@ const CommentEditor = ({
   replaceComment,
   setReplying,
 }) => {
+  const { t } = useI18n();
   const [formData, setFormData] = useState({
     content: "",
   });
@@ -33,11 +37,15 @@ const CommentEditor = ({
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const insertImage = (url) => {
+  const insertImage = (url, alt = "") => {
     setFormData((f) => {
       const sep = f.content && !f.content.endsWith("\n") ? "\n" : "";
-      return { ...f, content: `${f.content}${sep}![](${url})\n` };
+      return { ...f, content: `${f.content}${sep}![${alt}](${url})\n` };
     });
+  };
+
+  const insertEmoji = (emoji) => {
+    setFormData((f) => ({ ...f, content: (f.content || "") + emoji }));
   };
 
   const handleSubmit = async (e) => {
@@ -88,6 +96,19 @@ const CommentEditor = ({
       removeComment && removeComment(tempComment);
       addComment(data);
     }
+
+    if (!data.error) {
+      const isReply = comment && comment.commenter;
+      const recipientUid = isReply
+        ? comment.commenter._id
+        : comment && (comment.posterId || (comment.poster && comment.poster._id));
+      notifyUser(recipientUid, {
+        type: isReply ? "reply" : "comment",
+        postId: params.id,
+        commentId: data._id,
+        excerpt: content,
+      });
+    }
   };
 
   const handleFocus = (e) => {
@@ -95,49 +116,66 @@ const CommentEditor = ({
   };
 
   return (
-    <Card>
-      <Stack spacing={2}>
-        <HorizontalStack justifyContent="space-between">
-          <Typography variant="h5">
-            {comment ? <>Reply</> : <>Comment</>}
-          </Typography>
-          <HorizontalStack spacing={1} alignItems="center">
-            <Typography>
-              <MarkdownHelp />
-            </Typography>
-            <ImageUploadButton onUploaded={insertImage} />
-            <GifPicker onSelect={insertImage} />
-          </HorizontalStack>
-        </HorizontalStack>
-
+    <Card
+      sx={{
+        border: "1px solid",
+        borderColor: "divider",
+        borderRadius: 0,
+      }}
+    >
+      <Stack spacing={1.5}>
         <Box component="form" onSubmit={handleSubmit}>
-          <MarkdownEditor
-            fullWidth
-            label={label}
-            rows={5}
-            required
-            name="content"
-            sx={{
-              backgroundColor: "white",
-            }}
-            onChange={handleChange}
-            onFocus={handleFocus}
-            value={formData.content}
-          />
+          <HorizontalStack spacing={1.5} alignItems="flex-start">
+            <UserAvatar
+              width={42}
+              height={42}
+              username={isLoggedIn() && isLoggedIn().username}
+            />
+            <TextField
+              fullWidth
+              multiline
+              minRows={2}
+              maxRows={8}
+              required
+              name="content"
+              placeholder={t("commentEditor.postReply")}
+              onChange={handleChange}
+              onFocus={handleFocus}
+              value={formData.content}
+              variant="standard"
+              InputProps={{ disableUnderline: true }}
+              inputProps={{
+                "aria-label": label || t("comment.reply"),
+                maxLength: 5000,
+              }}
+            />
+          </HorizontalStack>
 
-          <ErrorAlert error={error} sx={{ my: 4 }} />
-          <Button
-            variant="outlined"
-            type="submit"
-            fullWidth
-            disabled={loading}
+          <HorizontalStack
+            spacing={1}
+            alignItems="center"
             sx={{
-              backgroundColor: "white",
-              mt: 2,
+              mt: 0.5,
+              pl: { xs: 0, sm: "54px" },
+              width: "100%",
+              justifyContent: "flex-start",
             }}
           >
-            {loading ? <div>Submitting</div> : <div>Submit</div>}
-          </Button>
+            <ImageUploadButton onUploaded={insertImage} />
+            <GifPicker onSelect={insertImage} />
+            <EmojiPickerButton onSelect={insertEmoji} />
+            <Box sx={{ flex: 1 }} />
+            <Button
+              variant="contained"
+              type="submit"
+              disabled={loading || !formData.content.trim()}
+              sx={{ ml: "auto", borderRadius: 999, px: 3 }}
+            >
+              {loading ? t("comment.replying") : t("comment.reply")}
+            </Button>
+          </HorizontalStack>
+
+          <ErrorAlert error={error} sx={{ my: 2 }} />
         </Box>
       </Stack>
     </Card>

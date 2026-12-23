@@ -12,9 +12,12 @@ import Comments from "../Comments";
 import ErrorAlert from "../ErrorAlert";
 import { isLoggedIn } from "../../helpers/authHelper";
 import { setPageTitle } from "../../helpers/pageTitle";
+import { useI18n } from "../../helpers/i18n";
+import { postTitleFromContent } from "../../helpers/postText";
 
 const PostView = () => {
   const params = useParams();
+  const { t } = useI18n();
 
   const [post, setPost] = useState(null);
   const [error, setError] = useState("");
@@ -36,26 +39,27 @@ const PostView = () => {
     fetchPost();
   }, [params.id]);
 
-  // Browser tab shows the post title once loaded
+  // Browser tab shows the beginning of the post once loaded
   useEffect(() => {
-    if (post && post.title) {
-      setPageTitle(post.title);
+    if (post) {
+      // Never use an image/GIF/media markdown as the title.
+      setPageTitle(postTitleFromContent(post.content, t("postView.pageTitle")));
     } else if (!loading) {
-      setPageTitle("Post");
+      setPageTitle(t("postView.pageTitle"));
     }
   }, [post, loading]);
 
   return (
     <Container component="main">
-      <Navbar />
-      <GoBack />
+      <Navbar hideOnLg />
       <GridLayout
         left={
           loading ? (
             <PostCardSkeleton />
           ) : post ? (
-            <Stack spacing={2}>
-              <PostCard post={post} key={post._id} />
+            <Stack spacing={0}>
+              <GoBack />
+              <PostCard post={post} key={post._id} hideTrending />
 
               <Comments />
             </Stack>

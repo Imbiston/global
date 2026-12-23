@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Global</title>
+    <script>
+      // SPA fallback for static hosts without rewrite rules: remember the
+      // requested path and go back to the app shell, which restores it.
+      (function () {
+        var base = new URL(".", location.href).pathname;
+        var full = location.pathname + location.search + location.hash;
+        var rel =
+          full.indexOf(base) === 0 ? full.slice(base.length) : full.replace(/^\//, "");
+        try {
+          sessionStorage.setItem("spa:redirect", rel);
+        } catch (e) {}
+        location.replace(base || "/");
+      })();
+    </script>
+  </head>
+  <body></body>
+</html>

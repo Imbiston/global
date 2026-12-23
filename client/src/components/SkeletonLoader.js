@@ -2,49 +2,55 @@ import { Box, Card, Skeleton, Stack } from "@mui/material";
 import React from "react";
 import HorizontalStack from "./util/HorizontalStack";
 
+const postCardSx = {
+  padding: 0,
+  borderLeft: "none",
+  borderRight: "none",
+  borderRadius: 0,
+  borderBottom: 1,
+  borderColor: "divider",
+};
+
+const Skel = (props) => <Skeleton animation="wave" {...props} />;
+
 export const PostCardSkeleton = () => (
-  <Card sx={{ padding: 0 }} className="post-card">
-    <Box>
-      <HorizontalStack spacing={0} alignItems="initial">
-        <Stack
-          justifyContent="space-between"
-          alignItems="center"
-          spacing={1}
-          sx={{
-            backgroundColor: "grey.100",
-            width: "50px",
-            p: 1,
-          }}
-        >
-          <Skeleton variant="circular" width={24} height={24} />
-          <Skeleton variant="text" width={18} />
-        </Stack>
-        <Box sx={{ flex: 1, p: 2 }}>
-          <HorizontalStack justifyContent="space-between">
-            <HorizontalStack spacing={1}>
-              <Skeleton variant="circular" width={30} height={30} />
-              <Box>
-                <Skeleton variant="text" width={110} />
-                <Skeleton variant="text" width={60} />
-              </Box>
+  <Card sx={postCardSx} className="post-card">
+    <Box sx={{ p: 2, width: "100%" }}>
+      <HorizontalStack justifyContent="space-between">
+        <HorizontalStack spacing={1.5} sx={{ minWidth: 0, flex: 1 }}>
+          <Skel variant="circular" width={42} height={42} />
+          <Stack spacing={0} sx={{ minWidth: 0 }}>
+            <HorizontalStack spacing={0.75}>
+              <Skel variant="text" width={110} sx={{ fontSize: 17 }} />
+              <Skel variant="rounded" width={14} height={14} />
+              <Skel variant="text" width={60} sx={{ fontSize: 13 }} />
             </HorizontalStack>
-            <Skeleton variant="rounded" width={42} height={24} />
-          </HorizontalStack>
-          <Skeleton variant="text" width="55%" height={28} sx={{ mt: 1 }} />
-          <Skeleton variant="text" />
-          <Skeleton variant="text" />
-          <Skeleton variant="text" width="75%" />
-          <HorizontalStack sx={{ mt: 2 }}>
-            <Skeleton variant="rounded" width={70} height={22} />
-          </HorizontalStack>
-        </Box>
+            <Skel variant="text" width={90} sx={{ fontSize: 13 }} />
+          </Stack>
+        </HorizontalStack>
+        <Skel variant="rounded" width={34} height={34} />
+      </HorizontalStack>
+      <Skel variant="text" width="55%" height={30} sx={{ mt: 1.5 }} />
+      <Skel variant="text" />
+      <Skel variant="text" />
+      <Skel variant="text" width="75%" />
+      <HorizontalStack justifyContent="space-between" sx={{ mt: 2 }}>
+        {Array.from({ length: 5 }).map((_, i) => (
+          <Skel
+            key={i}
+            variant="rounded"
+            width={34}
+            height={16}
+            sx={{ flex: 1, maxWidth: 44 }}
+          />
+        ))}
       </HorizontalStack>
     </Box>
   </Card>
 );
 
 export const PostFeedSkeleton = ({ count = 3 }) => (
-  <Stack spacing={2}>
+  <Stack spacing={0}>
     {Array.from({ length: count }).map((_, i) => (
       <PostCardSkeleton key={i} />
     ))}
@@ -52,18 +58,22 @@ export const PostFeedSkeleton = ({ count = 3 }) => (
 );
 
 export const CommentSkeleton = () => (
-  <HorizontalStack alignItems="flex-start" spacing={1} sx={{ py: 0.5 }}>
-    <Skeleton variant="circular" width={30} height={30} />
-    <Box sx={{ flex: 1 }}>
-      <Skeleton variant="text" width="30%" />
-      <Skeleton variant="text" />
-      <Skeleton variant="text" width="70%" />
+  <HorizontalStack alignItems="flex-start" spacing={1.5} sx={{ py: 1.5 }}>
+    <Skel variant="circular" width={42} height={42} />
+    <Box sx={{ flex: 1, minWidth: 0 }}>
+      <HorizontalStack spacing={0.75}>
+        <Skel variant="text" width={100} sx={{ fontSize: 15 }} />
+        <Skel variant="text" width={50} sx={{ fontSize: 13 }} />
+      </HorizontalStack>
+      <Skel variant="text" width="85%" sx={{ fontSize: 13 }} />
+      <Skel variant="text" />
+      <Skel variant="text" width="70%" />
     </Box>
   </HorizontalStack>
 );
 
 export const CommentFeedSkeleton = ({ count = 4 }) => (
-  <Stack spacing={1.5}>
+  <Stack spacing={0}>
     {Array.from({ length: count }).map((_, i) => (
       <CommentSkeleton key={i} />
     ))}
@@ -71,20 +81,26 @@ export const CommentFeedSkeleton = ({ count = 4 }) => (
 );
 
 export const UserEntrySkeleton = () => (
-  <HorizontalStack justifyContent="space-between">
-    <HorizontalStack spacing={1}>
-      <Skeleton variant="circular" width={30} height={30} />
-      <Skeleton variant="text" width={120} />
+  <HorizontalStack
+    justifyContent="space-between"
+    sx={{ py: 1, px: 1 }}
+  >
+    <HorizontalStack spacing={1.5} sx={{ minWidth: 0, flex: 1 }}>
+      <Skel variant="circular" width={42} height={42} />
+      <Stack spacing={0} sx={{ minWidth: 0 }}>
+        <HorizontalStack spacing={0.5}>
+          <Skel variant="text" width={110} sx={{ fontSize: 14 }} />
+          <Skel variant="rounded" width={14} height={14} />
+        </HorizontalStack>
+        <Skel variant="text" width={90} sx={{ fontSize: 13 }} />
+      </Stack>
     </HorizontalStack>
-    <HorizontalStack spacing={1}>
-      <Skeleton variant="rounded" width={24} height={24} />
-      <Skeleton variant="text" width={40} />
-    </HorizontalStack>
+    <Skel variant="rounded" width={76} height={32} sx={{ flexShrink: 0 }} />
   </HorizontalStack>
 );
 
 export const UserFeedSkeleton = ({ count = 5 }) => (
-  <Stack spacing={2}>
+  <Stack spacing={0}>
     {Array.from({ length: count }).map((_, i) => (
       <UserEntrySkeleton key={i} />
     ))}
@@ -93,10 +109,10 @@ export const UserFeedSkeleton = ({ count = 5 }) => (
 
 export const ConversationSkeleton = () => (
   <HorizontalStack spacing={2} sx={{ px: 2, py: 1.5 }}>
-    <Skeleton variant="circular" width={45} height={45} />
+    <Skel variant="circular" width={45} height={45} />
     <Box sx={{ flex: 1 }}>
-      <Skeleton variant="text" width="50%" />
-      <Skeleton variant="text" width="80%" />
+      <Skel variant="text" width="50%" />
+      <Skel variant="text" width="80%" />
     </Box>
   </HorizontalStack>
 );
@@ -114,11 +130,11 @@ export const MessageSkeleton = ({ mine }) => (
     justifyContent={mine ? "flex-end" : "flex-start"}
     sx={{ mb: 1 }}
   >
-    <Skeleton
+    <Skel
       variant="rounded"
       width={mine ? "35%" : "55%"}
       height={36}
-      sx={{ borderRadius: 3 }}
+      sx={{ borderRadius: 2 }}
     />
   </HorizontalStack>
 );
@@ -133,22 +149,63 @@ export const MessageFeedSkeleton = ({ count = 6 }) => (
 
 export const ProfileSkeleton = () => (
   <Card>
-    <Stack spacing={2}>
-      <HorizontalStack spacing={2} alignItems="flex-start">
-        <Skeleton variant="circular" width={80} height={80} />
-        <Box sx={{ flex: 1 }}>
-          <Skeleton variant="text" width="40%" height={32} />
-          <Skeleton variant="text" width="65%" />
-          <Skeleton variant="text" width="50%" />
-        </Box>
-      </HorizontalStack>
-      <Skeleton variant="rounded" width="100%" height={56} />
-      <HorizontalStack spacing={3}>
-        <Skeleton variant="text" width={90} />
-        <Skeleton variant="text" width={90} />
-        <Skeleton variant="text" width={70} />
-        <Skeleton variant="text" width={70} />
-      </HorizontalStack>
+    <Stack spacing={0} sx={{ alignItems: "stretch" }}>
+      <Skel
+        variant="rectangular"
+        sx={{ width: "100%", height: { xs: 72, lg: 160 } }}
+      />
+      <Box
+        sx={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "flex-end",
+          px: 2,
+          mt: -5,
+          position: "relative",
+          zIndex: 1,
+        }}
+      >
+        <Skel
+          variant="circular"
+          width={96}
+          height={96}
+          sx={{ border: "4px solid", borderColor: "background.paper" }}
+        />
+        <Skel variant="rounded" width={110} height={32} />
+      </Box>
+      <Box sx={{ px: 2, pb: 2, pt: 1 }}>
+        <HorizontalStack spacing={0.75}>
+          <Skel variant="text" width={140} sx={{ fontSize: 20 }} />
+          <Skel variant="rounded" width={18} height={18} />
+        </HorizontalStack>
+        <Skel variant="text" width={110} sx={{ fontSize: 13 }} />
+        <Skel variant="text" width="80%" sx={{ mt: 1.5 }} />
+        <Skel variant="text" width="55%" sx={{ mt: 0.5 }} />
+        <HorizontalStack spacing={3} sx={{ mt: 2 }}>
+          <Skel variant="text" width={90} sx={{ fontSize: 13 }} />
+          <Skel variant="text" width={100} sx={{ fontSize: 13 }} />
+          <Skel variant="text" width={70} sx={{ fontSize: 13 }} />
+          <Skel variant="text" width={80} sx={{ fontSize: 13 }} />
+        </HorizontalStack>
+      </Box>
     </Stack>
   </Card>
+);
+
+export const NotificationSkeleton = () => (
+  <HorizontalStack spacing={2} sx={{ px: 2, py: 1.5, alignItems: "flex-start" }}>
+    <Skel variant="circular" width={40} height={40} />
+    <Box sx={{ flex: 1, minWidth: 0 }}>
+      <Skel variant="text" width="60%" />
+      <Skel variant="text" width="40%" sx={{ fontSize: 12 }} />
+    </Box>
+  </HorizontalStack>
+);
+
+export const NotificationFeedSkeleton = ({ count = 5 }) => (
+  <Stack spacing={0} sx={{ borderTop: 1, borderColor: "divider" }}>
+    {Array.from({ length: count }).map((_, i) => (
+      <NotificationSkeleton key={i} />
+    ))}
+  </Stack>
 );

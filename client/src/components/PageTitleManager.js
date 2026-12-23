@@ -3,30 +3,43 @@ import { useLocation } from "react-router-dom";
 import { ref, onValue } from "firebase/database";
 import { db } from "../firebase";
 import { isLoggedIn } from "../helpers/authHelper";
+import { useI18n } from "../helpers/i18n";
 import {
   getPageTitle,
   setPageTitle,
   subscribePageTitle,
 } from "../helpers/pageTitle";
+import { applySeo } from "../helpers/seo";
 
-const routeTitle = (pathname) => {
-  if (pathname === "/") return "Colibri";
-  if (pathname.startsWith("/posts/create")) return "New post";
-  if (pathname.startsWith("/posts/")) return "Post";
-  if (pathname.startsWith("/messenger")) return "Messages";
-  if (pathname.startsWith("/search")) return "Search";
-  if (pathname.startsWith("/users/")) return "Profile";
-  if (pathname.startsWith("/colibri-plus")) return "Colibri Plus";
-  if (pathname.startsWith("/login")) return "Log in";
-  if (pathname.startsWith("/signup")) return "Sign up";
-  if (pathname.startsWith("/privacy")) return "Privacy Policy";
-  if (pathname.startsWith("/terms")) return "Terms of Service";
-  if (pathname.startsWith("/cookies")) return "Cookies";
-  return "Colibri";
+// Plain helper (not a component): it receives the translator instead of
+// calling the useI18n hook itself.
+const routeTitle = (pathname, t) => {
+  if (pathname === "/") return "Global";
+  if (pathname.startsWith("/create") || pathname.startsWith("/posts/create"))
+    return t("common.newPost");
+  if (pathname.startsWith("/p/") || pathname.startsWith("/posts/"))
+    return t("postView.pageTitle");
+  if (pathname.startsWith("/messages") || pathname.startsWith("/messenger"))
+    return t("nav.messages");
+  if (pathname.startsWith("/search")) return t("nav.search");
+  if (pathname.startsWith("/notifications")) return t("nav.notifications");
+  if (pathname.startsWith("/saved")) return t("nav.saved");
+  if (pathname.startsWith("/settings")) return t("nav.settings");
+  if (pathname.startsWith("/@") || pathname.startsWith("/users/"))
+    return t("nav.profile");
+  if (pathname.startsWith("/colibri-plus")) return t("nav.plus");
+  if (pathname.startsWith("/login")) return t("auth.login");
+  if (pathname.startsWith("/signup")) return t("auth.signup");
+  if (pathname.startsWith("/privacy")) return t("settings.legalPrivacy");
+  if (pathname.startsWith("/terms")) return t("settings.legalTerms");
+  if (pathname.startsWith("/cookies")) return t("footer.cookies");
+  if (pathname.startsWith("/legal")) return t("settings.legalNotice");
+  return "Global";
 };
 
 // Keeps document.title = "(N) Page name" — N = unread messages count.
 const PageTitleManager = () => {
+  const { t } = useI18n();
   const location = useLocation();
   const [unread, setUnread] = useState(0);
   const [pageName, setPageName] = useState(() => getPageTitle());
@@ -37,9 +50,12 @@ const PageTitleManager = () => {
   const hiddenRef = useRef(new Set());
 
   // Route change -> default page name (views may override via setPageTitle)
+  // and matching SEO metadata (canonical, description, Open Graph, robots).
   useEffect(() => {
-    setPageTitle(routeTitle(location.pathname));
-  }, [location.pathname]);
+    const title = routeTitle(location.pathname, t);
+    setPageTitle(title);
+    applySeo(t, location.pathname, title);
+  }, [location.pathname, t]);
 
   useEffect(() => subscribePageTitle(setPageName), []);
 
@@ -66,7 +82,9 @@ const PageTitleManager = () => {
       ref(db, `postit/hiddenChats/${uid}`),
       (snap) => {
         const ids = new Set();
-        snap.forEach((child) => ids.add(child.key));
+        snap.forEach((child) => {
+          ids.add(child.key);
+        });
         hiddenRef.current = ids;
       }
     );

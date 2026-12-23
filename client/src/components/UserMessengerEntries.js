@@ -1,65 +1,118 @@
-import { Box, Divider, List, Stack, Typography } from "@mui/material";
-import React from "react";
-import SentimentDissatisfied from "@mui/icons-material/SentimentDissatisfied";
-import MsIcon from "./MsIcon";
+import {
+  Box,
+  Divider,
+  InputAdornment,
+  List,
+  Stack,
+  TextField,
+  Typography,
+} from "@mui/material";
+import React, { useState } from "react";
+import {
+  MagnifyingGlass,
+  SmileySad as SentimentDissatisfied,
+} from "@phosphor-icons/react";
 import { ConversationFeedSkeleton } from "./SkeletonLoader";
+import NewConversationDialog from "./NewConversationDialog";
 import UserMessengerEntry from "./UserMessengerEntry";
-import HorizontalStack from "./util/HorizontalStack";
+import { useI18n } from "../helpers/i18n";
 
 const UserMessengerEntries = (props) => {
-  return !props.loading ? (
-    <>
-      {props.conversations.length > 0 ? (
-        <Stack>
-          <HorizontalStack
-            alignItems="center"
-            spacing={2}
-            sx={{ px: 2, height: "60px" }}
+  const { t } = useI18n();
+  const [search, setSearch] = useState("");
+  const query = search.trim().toLowerCase();
+
+  const conversations = (props.conversations || []).filter((conversation) => {
+    if (!query) return true;
+    const name = (
+      (conversation.recipient && conversation.recipient.username) ||
+      ""
+    ).toLowerCase();
+    const last =
+      typeof conversation.lastMessage === "string"
+        ? conversation.lastMessage.toLowerCase()
+        : "";
+    return name.includes(query) || last.includes(query);
+  });
+
+  return (
+    <Stack sx={{ height: "100%", minHeight: 0 }}>
+      {/* Header: title, compose action and conversation search */}
+      <Stack spacing={1.25} sx={{ px: 2, pt: 1.5, pb: 1.25, flexShrink: 0 }}>
+        <Stack
+          direction="row"
+          alignItems="center"
+          justifyContent="space-between"
+        >
+          <Typography
+            variant="h6"
+            sx={{
+              fontWeight: 800,
+              fontFamily: '"Lexend", sans-serif',
+              fontSize: 20,
+            }}
           >
-            <MsIcon name="send" size={30} />
-            <Typography>
-              <b>Your Conversations</b>
-            </Typography>
-          </HorizontalStack>
-          <Divider />
-          <Box sx={{ height: "calc(100vh - 171px)" }}>
-            <Box sx={{ height: "100%" }}>
-              <List sx={{ padding: 0, maxHeight: "100%", overflowY: "auto" }}>
-                {props.conversations.map((conversation) => (
-                  <UserMessengerEntry
-                    conservant={props.conservant}
-                    conversation={conversation}
-                    key={conversation.recipient.username}
-                    setConservant={props.setConservant}
-                    onClose={props.onCloseConversation}
-                    typing={
-                      props.typingMap && props.typingMap[conversation._id]
-                    }
-                  />
-                ))}
-              </List>
-            </Box>
-          </Box>
+            {t("nav.messages")}
+          </Typography>
+          <NewConversationDialog iconOnly onSelect={props.setConservant} />
         </Stack>
+        <TextField
+          size="small"
+          fullWidth
+          placeholder={t("messengerList.search")}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          inputProps={{ "aria-label": t("messengerList.search") }}
+          InputProps={{
+            startAdornment: (
+              <InputAdornment position="start">
+                <MagnifyingGlass size={18} />
+              </InputAdornment>
+            ),
+            sx: { borderRadius: 999 },
+          }}
+        />
+      </Stack>
+      <Divider />
+
+      {props.loading ? (
+        <Stack sx={{ height: "100%" }} justifyContent="center">
+          <ConversationFeedSkeleton />
+        </Stack>
+      ) : conversations.length > 0 ? (
+        <Box sx={{ flex: 1, minHeight: 0 }}>
+          <List sx={{ padding: 0, height: "100%", overflowY: "auto" }}>
+            {conversations.map((conversation) => (
+              <UserMessengerEntry
+                conservant={props.conservant}
+                conversation={conversation}
+                key={conversation.recipient.username}
+                setConservant={props.setConservant}
+                onClose={props.onCloseConversation}
+                typing={props.typingMap && props.typingMap[conversation._id]}
+              />
+            ))}
+          </List>
+        </Box>
       ) : (
         <Stack
-          sx={{ height: "100%" }}
+          sx={{ flex: 1, px: 2 }}
           justifyContent="center"
           alignItems="center"
           spacing={2}
           textAlign="center"
         >
-          <SentimentDissatisfied sx={{ fontSize: 60 }} />
-          <Typography variant="h5">No Conversations</Typography>
-          <Typography color="text.secondary" sx={{ maxWidth: "70%" }}>
-            Click 'Message' on another user's profile to start a conversation
+          <SentimentDissatisfied size={60} />
+          <Typography variant="h5">
+            {query ? t("messengerList.noResult") : t("messengerList.empty")}
           </Typography>
+          {!query && (
+            <Typography color="text.secondary" sx={{ maxWidth: "70%" }}>
+              {t("messengerList.emptyHint")}
+            </Typography>
+          )}
         </Stack>
       )}
-    </>
-  ) : (
-    <Stack sx={{ height: "100%" }} justifyContent="center">
-      <ConversationFeedSkeleton />
     </Stack>
   );
 };

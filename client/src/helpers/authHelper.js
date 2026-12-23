@@ -3,25 +3,48 @@ import { ref, get, set } from "firebase/database";
 import { Filter } from "bad-words";
 import { auth, db } from "../firebase";
 import { ensureMyKeyPair } from "./e2e";
+import { normalizePrivacy } from "./privacy";
+import { cacheTranslationLang } from "./translationPrefs";
 
 export const filter = new Filter({ placeHolder: "X" });
 
-// Official Colibri account (@colibri bot) — gets the site logo as avatar
-// and a special "official" badge.
+// Official Global account (@Global bot) — gets the site logo as avatar
+// and a permanent Gold badge.
 export const OFFICIAL_UID = "go4lqjbzYNatYMv5AISH4CcqQcQ2";
-export const OFFICIAL_USERNAME = "colibri";
+export const OFFICIAL_USERNAME = "global";
+// The account may still be stored as "Global" until its profile is renamed.
+export const OFFICIAL_USERNAMES = ["global", "Global"];
+export const isOfficialUsername = (username) =>
+  OFFICIAL_USERNAMES.includes(
+    String(username || "")
+      .replace(/^@/, "")
+      .toLowerCase()
+  );
 // Staff member who reviews certification requests (@biston)
 export const BISTON_UID = "qd4gkWxA2Nevp08DGqLl99GkXN23";
+// Team member certified for life as well (@yog)
+export const YOG_UID = "iqq3aP5UGlT8vhyu0ZN59vf78Ks2";
+
+// Accounts certified for life: blue Verified badge, never the gold Business
+// one. They also receive the built-in invitation from @global.
+export const CERTIFIED_UIDS = [BISTON_UID, YOG_UID];
+export const CERTIFIED_USERNAMES = ["biston", "yog"];
+export const isCertifiedUid = (uid) =>
+  !!uid && CERTIFIED_UIDS.includes(uid);
+export const isCertifiedUsername = (name) =>
+  CERTIFIED_USERNAMES.includes(
+    String(name || "").replace(/^@/, "").toLowerCase()
+  );
 
 // Firebase RTDB keys cannot contain "." — encode it in pseudo index keys
 // so usernames like "foo.bar" don't corrupt the wouaffIds paths.
 // "%" is not allowed in usernames, so this encoding is unambiguous.
 export const pseudoToKey = (pseudo) =>
-  "@" + String(pseudo || "").replace(/\./g, "%2E");
+  "@" + String(pseudo || "").toLowerCase().replace(/\./g, "%2E");
 
 export const keyToPseudo = (key) => {
   const k = String(key || "");
-  return k.startsWith("@") ? k.slice(1).replace(/%2E/g, ".") : k;
+  return (k.startsWith("@") ? k.slice(1).replace(/%2E/g, ".") : k).toLowerCase();
 };
 
 const USER_KEY = "user";
@@ -34,17 +57,35 @@ const loginUser = (user) => {
   localStorage.setItem(USER_KEY, JSON.stringify(user));
 };
 
-const logoutUser = () => {
+const logoutUser = async () => {
   const stored = isLoggedIn();
-  if (stored && stored.userId) {
-    set(ref(db, "profils/" + stored.userId + "/status"), "offline").catch(
-      () => {}
-    );
-    set(ref(db, "profils/" + stored.userId + "/lastSeen"), Date.now()).catch(
-      () => {}
-    );
-  }
   localStorage.removeItem(USER_KEY);
+  if (stored && stored.userId) {
+    // Only publish an offline/last-seen update when the member allows
+    // activity sharing (otherwise logging out would leak their last seen).
+    try {
+      const profile = await fetchProfile(stored.userId);
+      const showActivity = !(profile && profile.privacy && profile.privacy.showActivity === false);
+      if (showActivity) {
+        await Promise.all([
+          set(ref(db, "profils/" + stored.userId + "/status"), "offline").catch(
+            () => {}
+          ),
+          set(
+            ref(db, "profils/" + stored.userId + "/lastSeen"),
+            Date.now()
+          ).catch(() => {}),
+        ]);
+      } else {
+        await set(
+          ref(db, "profils/" + stored.userId + "/status"),
+          "offline"
+        ).catch(() => {});
+      }
+    } catch (err) {
+      // A failed presence update must never block signing out.
+    }
+  }
   signOut(auth).catch(() => {});
 };
 
@@ -76,26 +117,39 @@ const invalidateProfileCache = (uid) => {
 const profileToUser = (uid, profile) => ({
   _id: uid,
   userId: uid,
-  username: profile.pseudo || profile.wouaffId || uid,
-  pseudo: profile.pseudo,
+  username: String(profile.pseudo || profile.wouaffId || uid).toLowerCase().replace(/^@/, ""),
+  pseudo: profile.pseudo ? String(profile.pseudo).toLowerCase() : profile.pseudo,
   biography: profile.bio || "",
-  interests: profile.interests || "",
+  city: profile.city || "",
+  country: profile.country || "",
+  website: profile.website || "",
+  contactEmail: profile.contactEmail || "",
   avatarUrl: profile.avatarUrl || "",
+  bannerUrl: profile.bannerUrl || "",
+  bannerColor: profile.bannerColor || "",
   status: profile.status || "offline",
   lastSeen: profile.lastSeen || 0,
   isAdmin: !!profile.isAdmin,
+  suspended: profile.suspended === true,
+  suspendedReason: profile.suspendedReason || "",
+  suspendedAt: profile.suspendedAt || 0,
+  banned: profile.banned === true,
+  bannedReason: profile.bannedReason || "",
+  bannedAt: profile.bannedAt || 0,
   createdAt: profile.createdAt || 0,
+  privacy: normalizePrivacy(profile.privacy),
 });
 
 const buildSessionUser = (authUser, profile) => ({
   token: "",
   userId: authUser.uid,
   _id: authUser.uid,
-  username: profile.pseudo || profile.wouaffId || authUser.uid,
-  pseudo: profile.pseudo,
+  username: String(profile.pseudo || profile.wouaffId || authUser.uid).toLowerCase().replace(/^@/, ""),
+  pseudo: profile.pseudo ? String(profile.pseudo).toLowerCase() : profile.pseudo,
   email: profile.email || authUser.email || "",
-  interests: profile.interests || "",
   isAdmin: !!profile.isAdmin,
+  suspended: profile.suspended === true,
+  banned: profile.banned === true,
 });
 
 const restoreSession = () => {
@@ -118,19 +172,28 @@ const restoreSession = () => {
       loginUser(sessionUser);
     }
 
-    set(ref(db, "profils/" + authUser.uid + "/status"), "online").catch(
-      () => {}
-    );
-    set(ref(db, "profils/" + authUser.uid + "/lastSeen"), Date.now()).catch(
-      () => {}
-    );
+    // Keep the translation preference in sync with the profile.
+    if (profile.translateLang) {
+      cacheTranslationLang(profile.translateLang);
+    }
+
+    // Respect the "show activity" privacy setting: no online/last seen
+    // writes when the user chose to hide their activity.
+    if (!profile.privacy || profile.privacy.showActivity !== false) {
+      set(ref(db, "profils/" + authUser.uid + "/status"), "online").catch(
+        () => {}
+      );
+      set(ref(db, "profils/" + authUser.uid + "/lastSeen"), Date.now()).catch(
+        () => {}
+      );
+    }
 
     ensureMyKeyPair(authUser.uid);
   });
 };
 
 // Official team accounts — always staff, no DB flag needed.
-// Biston reviews certification requests, colibri is the bot.
+// Biston reviews certification requests, Global is the bot.
 const STAFF_UIDS = new Set([BISTON_UID, OFFICIAL_UID]);
 
 // Staff flag: built-in team accounts, staff/{uid} === true in RTDB,

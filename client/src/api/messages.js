@@ -19,6 +19,10 @@ import {
 } from "../helpers/authHelper";
 import { encryptText, decryptText, ensureMyKeyPair } from "../helpers/e2e";
 import { hitRateLimit, rateLimitError } from "../helpers/rateLimit";
+import { normalizePrivacy, canMessage } from "../helpers/privacy";
+import { isBlocked } from "../helpers/blocks";
+import { notifyUser } from "./notifications";
+import { getRelationship } from "./follows";
 
 const P = "postit";
 const BOT_UID = OFFICIAL_UID;
@@ -37,8 +41,17 @@ const ensureKeys = async (uid) => {
 
 const conversationIdFor = (uid1, uid2) => [uid1, uid2].sort().join("_");
 
-const otherParticipant = (chatId, uid) =>
-  chatId.split("_").find((part) => part !== uid) || null;
+// A direct conversation id is exactly "uidA_uidB" (Firebase UIDs never
+// contain "_"). Anything else is not a real DM and must be ignored.
+export const isDirectChatId = (chatId) => {
+  const parts = String(chatId || "").split("_");
+  return parts.length === 2 && parts[0].length > 0 && parts[1].length > 0;
+};
+
+const otherParticipant = (chatId, uid) => {
+  if (!isDirectChatId(chatId)) return null;
+  return chatId.split("_").find((part) => part !== uid) || null;
+};
 
 const messageToJSON = (raw, pseudoByUid) => ({
   content: raw.text,
@@ -65,7 +78,9 @@ const getConversations = async (user) => {
 
     const hiddenIds = new Set();
     if (hiddenSnap.exists()) {
-      hiddenSnap.forEach((child) => hiddenIds.add(child.key));
+      hiddenSnap.forEach((child) => {
+        hiddenIds.add(child.key);
+      });
     }
 
     if (!snap.exists()) {
@@ -74,7 +89,8 @@ const getConversations = async (user) => {
 
     const entries = [];
     snap.forEach((child) => {
-      if (!hiddenIds.has(child.key)) {
+      // Ignore forged entries: only real two-participant chats are shown.
+      if (!hiddenIds.has(child.key) && isDirectChatId(child.key)) {
         entries.push({ chatId: child.key, ...child.val() });
       }
     });
@@ -281,6 +297,25 @@ const sendMessage = async (user, message, recipientId) => {
     const rl = hitRateLimit("sendMessage", 60, 60 * 1000);
     if (!rl.allowed) return { error: rateLimitError(rl.retryAfterSec) };
 
+    if (await isBlocked(recipientId)) {
+      return { error: "You can't message this user." };
+    }
+
+    // Privacy: the recipient may restrict who can message them.
+    const recipientProfile = await fetchProfile(recipientId);
+    const recipientPrivacy = normalizePrivacy(
+      recipientProfile && recipientProfile.privacy
+    );
+    if (recipientPrivacy.messages !== "everyone") {
+      const staff = await isStaff(user.userId);
+      if (!staff) {
+        const relationship = await getRelationship(user.userId, recipientId);
+        if (!canMessage(recipientPrivacy, relationship)) {
+          return { error: "This user does not accept messages from you." };
+        }
+      }
+    }
+
     // Wouaff chatIds are "uidA_uidB"; reuse an existing chat even if the
     // UID order differs from our sorted convention
     let chatId = conversationIdFor(user.userId, recipientId);
@@ -301,7 +336,7 @@ const sendMessage = async (user, message, recipientId) => {
     if (recipientId === BOT_UID) {
       const staff = await isStaff(user.userId);
       if (!staff) {
-        return { error: "This account is reserved for the Colibri team." };
+        return { error: "This account is reserved for the Global team." };
       }
       const cmd = String(message.content || "").trim().toLowerCase();
       if (cmd === "/certif" || cmd === "/certifications") {
@@ -360,6 +395,12 @@ const sendMessage = async (user, message, recipientId) => {
 
     // Sender entry, recipient unread bump and unhide run in parallel
     const recipRef = ref(db, `${P}/userChats/${recipientId}/${chatId}`);
+    // Only notify on the first unread message of a burst (avoid spam).
+    const unreadSnap = await get(recipRef).catch(() => null);
+    const hadUnread =
+      unreadSnap && unreadSnap.exists()
+        ? unreadSnap.val().unread || 0
+        : 0;
     await Promise.all([
       update(ref(db, `${P}/userChats/${user.userId}/${chatId}`), chatEntry),
       (async () => {
@@ -371,6 +412,8 @@ const sendMessage = async (user, message, recipientId) => {
       })(),
       remove(ref(db, `${P}/hiddenChats/${user.userId}/${chatId}`)),
     ]);
+
+    // Message notifications are disabled: only the Messages page/unread badge shows new messages.
 
     return { success: true, conversationId: chatId };
   } catch (err) {
@@ -436,6 +479,21 @@ const deleteMessage = async (user, chatId, messageId) => {
   }
 };
 
+// One reaction per member per message; pass null/"" to remove it.
+const setMessageReaction = async (user, chatId, messageId, emoji) => {
+  try {
+    if (!user || !chatId || !messageId) return;
+    const path = `chats/${chatId}/reactions/${messageId}/${user.userId}`;
+    if (!emoji) {
+      await remove(ref(db, path));
+    } else {
+      await set(ref(db, path), String(emoji).slice(0, 8));
+    }
+  } catch (err) {
+    console.log(err);
+  }
+};
+
 const markConversationRead = async (user, chatId) => {
   try {
     await set(ref(db, `chats/${chatId}/lastRead/${user.userId}`), Date.now());
@@ -479,5 +537,6 @@ export {
   deleteMessage,
   hideConversation,
   markConversationRead,
+  setMessageReaction,
   getTotalUnread,
 };

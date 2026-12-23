@@ -1,14 +1,18 @@
-import { Box, Card, Typography } from "@mui/material";
+import { Box, Card, Stack, Typography } from "@mui/material";
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import Moment from "react-moment";
 import { getPost } from "../api/posts";
+import { useI18n } from "../helpers/i18n";
 import Markdown from "./Markdown";
-import MsIcon from "./MsIcon";
+import CertifiedBadge from "./CertifiedBadge";
 import UserAvatar from "./UserAvatar";
-import HorizontalStack from "./util/HorizontalStack";
 
-// Embedded preview of the original post inside a repost.
+// Embedded preview of the original post inside a quote/repost: same
+// information as a post (avatar, pseudo, badges, date, text, image) in a
+// small rectangle, without any footer.
 const RepostedPost = ({ repostOf }) => {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [original, setOriginal] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -27,8 +31,12 @@ const RepostedPost = ({ repostOf }) => {
 
   if (failed || !repostOf) {
     return (
-      <Typography variant="body2" color="text.secondary" sx={{ fontStyle: "italic" }}>
-        This post is no longer available
+      <Typography
+        variant="body2"
+        color="text.secondary"
+        sx={{ fontStyle: "italic" }}
+      >
+        {t("reposted.unavailable")}
       </Typography>
     );
   }
@@ -37,7 +45,7 @@ const RepostedPost = ({ repostOf }) => {
     return (
       <Box sx={{ py: 1 }}>
         <Typography variant="body2" color="text.secondary">
-          Loading repost…
+          {t("reposted.loading")}
         </Typography>
       </Box>
     );
@@ -46,38 +54,75 @@ const RepostedPost = ({ repostOf }) => {
   return (
     <Card
       variant="outlined"
-      onClick={() => navigate("/posts/" + original._id)}
+      onClick={() => navigate("/p/" + original._id)}
       sx={{
         mt: 1,
         p: 1.5,
         cursor: "pointer",
         borderRadius: 2,
+        cornerShape: "squircle",
+        bgcolor: "background.paper",
         "&:hover": { borderColor: "primary.main" },
       }}
     >
-      <HorizontalStack spacing={1} sx={{ mb: 0.5 }}>
+      {/* Author, badges and date, like a real post */}
+      <Stack
+        direction="row"
+        spacing={1}
+        alignItems="center"
+        sx={{ mb: 0.75, minWidth: 0 }}
+      >
         <UserAvatar
           username={original.poster.username}
-          height={24}
-          width={24}
+          width={36}
+          height={36}
         />
-        <Typography variant="subtitle2">
-          {original.poster.username}
-        </Typography>
-        <MsIcon name="repeat" size={14} color="text.secondary" />
-      </HorizontalStack>
-      <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-        {original.title}
-      </Typography>
+        <Box sx={{ minWidth: 0 }}>
+          <Stack
+            direction="row"
+            spacing={0.5}
+            alignItems="center"
+            sx={{ minWidth: 0 }}
+          >
+            <Typography
+              variant="subtitle2"
+              noWrap
+              sx={{ fontWeight: 800, minWidth: 0 }}
+            >
+              {original.poster.username}
+            </Typography>
+            <CertifiedBadge
+              uid={original.poster.userId}
+              username={original.poster.username}
+            />
+          </Stack>
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            noWrap
+            sx={{ display: "block" }}
+          >
+            @{original.poster.username}
+            {original.createdAt ? (
+              <>
+                {" · "}
+                <Moment fromNow>{original.createdAt}</Moment>
+              </>
+            ) : null}
+          </Typography>
+        </Box>
+      </Stack>
+
+      {/* Post content, images included */}
       <Box
         sx={{
-          maxHeight: 160,
+          maxHeight: 320,
           overflow: "hidden",
           "& p": { m: 0 },
-          "& img": { maxHeight: 140 },
+          "& .markdown": { fontSize: 15.5 },
         }}
       >
-        <Markdown content={original.content} />
+        <Markdown content={original.content} postId={original._id} />
       </Box>
     </Card>
   );

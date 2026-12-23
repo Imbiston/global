@@ -5,7 +5,6 @@ import { getPosts } from "../../api/posts";
 import { isLoggedIn } from "../../helpers/authHelper";
 import CreatePost from "../CreatePost";
 import GridLayout from "../GridLayout";
-import Loading from "../Loading";
 import Navbar from "../Navbar";
 import SortBySelect from "../SortBySelect";
 import PostCard from "../PostCard";
@@ -16,7 +15,7 @@ import PostBrowser from "../PostBrowser";
 const ExploreView = () => {
   return (
     <Container component="main">
-      <Navbar />
+      <Navbar hideOnLg />
       <GridLayout
         left={<PostBrowser createPost contentType="posts" feedTabs />}
         right={<Sidebar />}

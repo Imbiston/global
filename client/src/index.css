@@ -1,10 +1,143 @@
+/* Clickable text is always the site's blue (not only on hover). */
 a {
-  color: inherit;
+  color: #1976d2;
   text-decoration: none !important;
 }
 
 a:hover {
-  text-decoration: underline !important;
+  text-decoration: none !important;
+  color: #1976d2;
+}
+
+/* Nav menus are button-like: keep their own colors. */
+.left-nav a,
+.top-nav a {
+  color: inherit;
+}
+
+.left-nav a:hover,
+.top-nav a:hover {
+  text-decoration: none !important;
+  color: #fff !important;
+}
+
+/* Avatar links contain only an image/initial — never underline */
+.avatar-link,
+.avatar-link:hover {
+  text-decoration: none !important;
+}
+
+/* Password reveal: the dots turn into the text with a smooth transition */
+@keyframes textIn {
+  from {
+    opacity: 0.3;
+    filter: blur(3px);
+    letter-spacing: 2px;
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    letter-spacing: normal;
+  }
+}
+
+@keyframes dotsIn {
+  from {
+    opacity: 0.3;
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .password-anim input {
+    animation: none !important;
+  }
+}
+
+/* Coming-soon waiting indicator */
+@keyframes soonPulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scaleX(0.7);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @keyframes soonPulse {
+    0%,
+    100% {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+/* Bottom navigation: small pop of the active icon */
+@keyframes navPop {
+  0% {
+    transform: scale(0.8);
+  }
+  60% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.bottom-nav-active {
+  animation: navPop 0.28s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bottom-nav-active {
+    animation: none;
+  }
+}
+
+/* Button loading spinner */
+.global-spinner {
+  transform-origin: center;
+  animation: spinner-rotate 2s linear infinite;
+}
+
+.global-spinner circle {
+  fill: none;
+  stroke: var(--spinner-color, #1976d2);
+  stroke-width: 3;
+  stroke-dasharray: 1, 200;
+  stroke-dashoffset: 0;
+  stroke-linecap: round;
+  animation: spinner-dash 1.5s ease-in-out infinite;
+}
+
+@keyframes spinner-rotate {
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes spinner-dash {
+  0% {
+    stroke-dasharray: 1, 200;
+    stroke-dashoffset: 0;
+  }
+  50% {
+    stroke-dasharray: 90, 200;
+    stroke-dashoffset: -35px;
+  }
+  100% {
+    stroke-dashoffset: -125px;
+  }
 }
 
 @keyframes spin {
@@ -15,13 +148,16 @@ a:hover {
 
 @keyframes likePop {
   0% {
-    transform: scale(1);
+    transform: translateX(0) scale(1);
   }
   40% {
-    transform: scale(1.4);
+    transform: translateX(5px) scale(1.4);
+  }
+  70% {
+    transform: translateX(1px) scale(1.1);
   }
   100% {
-    transform: scale(1);
+    transform: translateX(0) scale(1);
   }
 }
 
@@ -61,15 +197,15 @@ a:hover {
 
 @keyframes iconSwap {
   0% {
-    transform: scale(0.3) rotate(-25deg);
+    transform: translateY(4px) scale(0.3) rotate(-25deg);
     opacity: 0;
   }
   60% {
-    transform: scale(1.2) rotate(10deg);
+    transform: translateY(-3px) scale(1.2) rotate(10deg);
     opacity: 1;
   }
   100% {
-    transform: scale(1) rotate(0deg);
+    transform: translateY(0) scale(1) rotate(0deg);
     opacity: 1;
   }
 }
@@ -101,4 +237,116 @@ a:hover {
   );
   animation: certShimmer 3.5s ease-in-out infinite;
   pointer-events: none;
+}
+
+/* Messenger: the left rail shrinks smoothly instead of snapping. */
+@keyframes nav-collapse {
+  from {
+    width: 320px;
+  }
+  to {
+    width: 80px;
+  }
+}
+
+@keyframes main-expand {
+  from {
+    padding-left: 310px;
+  }
+  to {
+    padding-left: 76px;
+  }
+}
+
+@keyframes nav-item-in {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Left nav: icons animate on hover, except the selected page. */
+.left-nav [class*="MuiListItemButton-root"]:not(.Mui-selected):hover svg,
+.left-nav
+  [class*="MuiListItemButton-root"]:not(.Mui-selected):hover
+  [data-useanimations] {
+  animation: nav-item-in 0.25s ease;
+}
+
+/* Interactive controls keep their rounded corners; where supported we
+   soften them into a squircle (inspired by the Apple style, not identical
+   to Apple's native continuous corners). border-radius stays the fallback. */
+@supports (corner-shape: squircle) {
+  a,
+  input,
+  textarea,
+  select,
+  button:not(.MuiIconButton-root),
+  [role="button"]:not(.MuiIconButton-root),
+  .MuiButton-root:not(.MuiIconButton-root),
+  .MuiChip-root,
+  .MuiTab-root,
+  .MuiListItemButton-root,
+  .MuiOutlinedInput-root,
+  .MuiInputBase-root {
+    corner-shape: squircle;
+  }
+
+  /* Keep click/focus ripple clipped to the same squircle shape as the button. */
+  .MuiButtonBase-root .MuiTouchRipple-root {
+    border-radius: inherit;
+    corner-shape: inherit;
+  }
+
+  /* Surfaces use the same continuous curve as buttons (Apple-style). */
+  .MuiCard-root,
+  .MuiPaper-root,
+  .MuiMenu-paper,
+  .MuiPopover-paper,
+  .MuiDialog-paper {
+    corner-shape: squircle;
+  }
+}
+
+/* Clear, visible keyboard focus (existing brand color). */
+:focus-visible {
+  outline: 2px solid #1976d2;
+  outline-offset: 2px;
+}
+
+/* Respect the user's reduced-motion preference. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Motion preference (Settings > Appearance) */
+html[data-motion="reduce"] *,
+html[data-motion="reduce"] *::before,
+html[data-motion="reduce"] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-motion="system"] *,
+  html[data-motion="system"] *::before,
+  html[data-motion="system"] *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
 }

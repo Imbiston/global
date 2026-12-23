@@ -2,6 +2,7 @@ import {
   Box,
   Button,
   Card,
+  Chip,
   Container,
   Divider,
   FormControl,
@@ -10,22 +11,19 @@ import {
   MenuItem,
   Select,
   Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
   TextField,
   Typography,
 } from "@mui/material";
 import React, { useEffect, useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
-import Verified from "@mui/icons-material/Verified";
-import Check from "@mui/icons-material/Check";
-import Close from "@mui/icons-material/Close";
-import Remove from "@mui/icons-material/Remove";
+import {
+  SealCheck as Verified,
+  Check,
+  Minus as Remove,
+} from "@phosphor-icons/react";
 import Navbar from "../Navbar";
 import Footer from "../Footer";
+import GridLayout from "../GridLayout";
 import { ref, get } from "firebase/database";
 import { db } from "../../firebase";
 import { isLoggedIn } from "../../helpers/authHelper";
@@ -46,48 +44,118 @@ import CertifiedBadge, {
   certTier,
   CERT_COLORS,
 } from "../CertifiedBadge";
-
-const features = [
-  { label: "Post, like, comment, messaging", free: true, plus: true, gold: true },
-  { label: "Official certification badge", free: false, plus: "badge:plus", gold: "badge:gold" },
-  { label: "Badge visible on your posts, comments and messages", free: false, plus: true, gold: true },
-  { label: "Your posts rank higher in the feed", free: false, plus: true, gold: true },
-  { label: "Your profile is featured in suggestions", free: false, plus: true, gold: true },
-  { label: "Early access to new features", free: false, plus: true, gold: true },
-  { label: "Priority support from the team", free: false, plus: false, gold: true },
-  { label: "Dedicated assistance & priority requests", free: false, plus: false, gold: true },
-];
+import { useI18n } from "../../helpers/i18n";
 
 // Renders the actual certification badge used across the site
 // (blue Verified for Plus, gold Verified for Gold) + the tier name.
 const BadgePreview = ({ tier }) => (
   <Stack direction="row" spacing={0.75} alignItems="center" justifyContent="center">
-    <CertifiedBadge tier={tier === "gold" ? "verified" : "plus"} size={22} nudge={0} />
+    <CertifiedBadge tier={tier === "gold" ? "business" : "plus"} size={22} />
     <Typography
       variant="caption"
       sx={{
         fontWeight: 800,
-        color: tier === "gold" ? "#8a6d00" : "#0b3d91",
+        color: tier === "gold" ? "#8a6d00" : "#1565c0",
       }}
     >
-      {tier === "gold" ? "Gold" : "Plus"}
+      {tier === "gold" ? "Business" : "Plus"}
     </Typography>
   </Stack>
 );
 
-const FeatureCell = ({ value }) => {
-  if (typeof value === "string" && value.startsWith("badge:")) {
-    return <BadgePreview tier={value.slice(6)} />;
-  }
-  if (value === true)
-    return <Check sx={{ color: "#00ba7c", fontSize: 22 }} />;
-  return <Close sx={{ color: "#f4212e", fontSize: 20 }} />;
-};
+// Compact plan card: badge preview + only the key benefits.
+const PlanCard = ({
+  title,
+  color,
+  badgeTier,
+  subtitle,
+  benefits,
+  note,
+  popularLabel,
+}) => (
+  <Card
+    sx={{
+      flex: 1,
+      minWidth: 0,
+      p: 2.5,
+      display: "flex",
+      border: "1px solid",
+      borderColor: "divider",
+      borderTop: "3px solid",
+      borderTopColor: color,
+    }}
+  >
+    <Stack spacing={1.5} sx={{ width: "100%" }}>
+      <Stack
+        direction="row"
+        spacing={1}
+        alignItems="center"
+        justifyContent="space-between"
+      >
+        <Typography
+          variant="h6"
+          sx={{
+            fontWeight: 800,
+            fontFamily: '"Lexend", sans-serif',
+            color,
+          }}
+        >
+          {title}
+        </Typography>
+        {popularLabel && (
+          <Chip
+            size="small"
+            label={popularLabel}
+            sx={{
+              height: 20,
+              fontSize: 11,
+              fontWeight: 800,
+              bgcolor: color,
+              color: "#fff",
+            }}
+          />
+        )}
+      </Stack>
+
+      <BadgePreview tier={badgeTier} />
+
+      {subtitle && (
+        <Typography variant="body2" color="text.secondary">
+          {subtitle}
+        </Typography>
+      )}
+
+      <Stack spacing={0.75}>
+        {benefits.map((label) => (
+          <Stack
+            key={label}
+            direction="row"
+            spacing={1}
+            alignItems="center"
+            sx={{ minWidth: 0 }}
+          >
+            <Check size={18} color={color} style={{ flexShrink: 0 }} />
+            <Typography variant="body2" sx={{ minWidth: 0 }}>
+              {label}
+            </Typography>
+          </Stack>
+        ))}
+      </Stack>
+
+      {note && (
+        <Typography variant="caption" color="text.secondary" sx={{ mt: "auto" }}>
+          {note}
+        </Typography>
+      )}
+    </Stack>
+  </Card>
+);
 
 // certifications/{uid} stores tier "verified" for Gold members
 const isGold = (t) => t === "gold" || t === "verified";
 const normTier = (t) => (isGold(t) ? "gold" : t === "plus" ? "plus" : null);
-const ColibriPlusView = () => {
+const GlobalPlusView = () => {
+  const { t } = useI18n();
   const user = isLoggedIn();
   const uid = user && (user.userId || user._id);
   const [tier, setTier] = useState(undefined); // undefined=loading
@@ -186,12 +254,12 @@ const ColibriPlusView = () => {
           size="large"
           sx={{ textTransform: "none", fontWeight: 700 }}
         >
-          Log in to apply
+          {t("plus.loginToApply")}
         </Button>
       );
     }
     if (tier === undefined) {
-      return <Button disabled size="large">Loading…</Button>;
+      return <Button disabled size="large">{t("plus.loading")}</Button>;
     }
     if (isGold(tier)) {
       return null;
@@ -205,7 +273,7 @@ const ColibriPlusView = () => {
             disabled
             sx={{ textTransform: "none", fontWeight: 700 }}
           >
-            Gold application sent — under review
+            {t("plus.businessPending")}
           </Button>
         );
       }
@@ -219,22 +287,21 @@ const ColibriPlusView = () => {
               onClick={() => setGoldForm(true)}
               sx={{ textTransform: "none", fontWeight: 700 }}
             >
-              Continue
+              {t("plus.continue")}
             </Button>
           ) : (
             <>
               <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                Colibri Gold application — proof required
+                {t("plus.businessFormTitle")}
               </Typography>
               <Typography variant="caption" color="text.secondary">
-                Gold is reserved for well-known public figures or certified
-                organizations. Choose your reason and provide your proof.
+                {t("plus.businessFormDesc")}
               </Typography>
               <FormControl size="small" fullWidth>
-                <InputLabel>Application reason</InputLabel>
+                <InputLabel>{t("plus.applicationReason")}</InputLabel>
                 <Select
                   value={reason}
-                  label="Application reason"
+                  label={t("plus.applicationReason")}
                   onChange={(e) => setReason(e.target.value)}
                 >
                   {Object.entries(GOLD_REASONS).map(([key, cfg]) => (
@@ -252,7 +319,7 @@ const ColibriPlusView = () => {
               {needWebsite && (
                 <TextField
                   size="small"
-                  label="Official website"
+                  label={t("plus.officialWebsite")}
                   placeholder="https://…"
                   value={website}
                   onChange={(e) => setWebsite(e.target.value)}
@@ -261,7 +328,7 @@ const ColibriPlusView = () => {
               )}
               <TextField
                 size="small"
-                label="Proof links (one per line or comma-separated)"
+                label={t("plus.proofLinks")}
                 placeholder={"https://news-article.com/…\nhttps://instagram.com/…"}
                 value={linksText}
                 onChange={(e) => setLinksText(e.target.value)}
@@ -271,8 +338,8 @@ const ColibriPlusView = () => {
               />
               <TextField
                 size="small"
-                label="Introduce yourself and explain your application"
-                placeholder="Who you are, what you do, why you deserve Gold… (min. 20 characters)"
+                label={t("plus.introduceYourself")}
+                placeholder={t("plus.introducePlaceholder")}
                 value={details}
                 onChange={(e) => setDetails(e.target.value)}
                 multiline
@@ -291,7 +358,7 @@ const ColibriPlusView = () => {
                   onClick={handleGoldSubmit}
                   sx={{ textTransform: "none", fontWeight: 700 }}
                 >
-                  {applying ? "Sending…" : "Continue"}
+                  {applying ? t("plus.sending") : t("plus.continue")}
                 </Button>
                 <Button
                   variant="outlined"
@@ -301,7 +368,7 @@ const ColibriPlusView = () => {
                   }}
                   sx={{ textTransform: "none" }}
                 >
-                  Cancel
+                  {t("plus.cancel")}
                 </Button>
               </Stack>
             </>
@@ -318,7 +385,7 @@ const ColibriPlusView = () => {
           disabled
           sx={{ textTransform: "none", fontWeight: 700 }}
         >
-          Plus application sent — under review
+          {t("plus.plusPending")}
         </Button>
       );
     }
@@ -332,11 +399,13 @@ const ColibriPlusView = () => {
           disabled={applying || blocked}
           sx={{ textTransform: "none", fontWeight: 700 }}
         >
-          {applying ? "Sending…" : "Continue"}
+          {applying ? t("plus.sending") : t("plus.continue")}
         </Button>
         {blocked && (
           <Typography variant="caption" color="warning.main">
-            Missing requirements: {elig.missing.join(" · ")}
+            {t("plus.missingRequirements", {
+              list: elig.missing.join(" · "),
+            })}
           </Typography>
         )}
         {applyError && (
@@ -350,9 +419,11 @@ const ColibriPlusView = () => {
 
   return (
     <Container component="main">
-      <Navbar />
-      <Stack spacing={3} sx={{ my: 3 }}>
-        {/* Hero — same embed style as the site promos */}
+      <Navbar hideOnLg />
+      <GridLayout
+        left={
+          <Stack spacing={2} sx={{ pb: 3 }}>
+            {/* Hero — same embed style as the site promos */}
         <Card sx={{ p: { xs: 2.5, sm: 3 }, backgroundColor: "primary.main" }}>
           <Stack
             direction={{ xs: "column", sm: "row" }}
@@ -366,161 +437,102 @@ const ColibriPlusView = () => {
               alignItems="center"
               sx={{ minWidth: 0 }}
             >
-              <Verified sx={{ fontSize: 44, color: "#fff", flexShrink: 0 }} />
+              <Verified size={44} color="#fff" weight="fill" style={{ flexShrink: 0 }} />
               <Box sx={{ minWidth: 0 }}>
                 <Typography
                   variant="h5"
                   sx={{
-                    fontFamily: '"Unbounded", sans-serif',
+                    fontFamily: '"Lexend", sans-serif',
                     fontWeight: 800,
                     color: "#fff",
                     lineHeight: 1.2,
                   }}
                 >
-                  Colibri Plus & Gold
+                  Global Plus & Business
                 </Typography>
                 <Typography
                   variant="body2"
                   sx={{ color: "rgba(255,255,255,0.85)" }}
                 >
-                  Colibri's official certification programs
+                  {t("plus.heroSubtitle")}
                 </Typography>
               </Box>
             </Stack>
           </Stack>
         </Card>
 
-        {/* Comparison — horizontally scrollable on small screens */}
-        <Card sx={{ overflow: "hidden" }}>
-          <Box sx={{ overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
-          <Table size="small" sx={{ minWidth: 560 }}>
-            <TableHead>
-              {/* Slim row above the headers: the "Plus populaire" pill sits
-                  right over the Plus column */}
-              <TableRow>
-                <TableCell colSpan={2} sx={{ border: 0, p: 0 }} />
-                <TableCell
-                  align="center"
-                  sx={{
-                    border: 0,
-                    height: 4,
-                    p: 0,
-                    position: "relative",
-                    overflow: "visible",
-                  }}
-                >
-                  <Box
-                    component="span"
-                    sx={{
-                      position: "absolute",
-                      left: "50%",
-                      top: "100%",
-                      transform: "translate(-50%, -50%)",
-                      zIndex: 2,
-                      display: "inline-block",
-                      px: 0.9,
-                      py: 0.1,
-                      borderRadius: 8,
-                      bgcolor: "primary.main",
-                      color: "#fff",
-                      fontSize: "0.5rem",
-                      fontWeight: 800,
-                      letterSpacing: 0.5,
-                      textTransform: "uppercase",
-                      whiteSpace: "nowrap",
-                      boxShadow: "0 1px 4px rgba(0,0,0,0.25)",
-                    }}
-                  >
-                    Popular
-                  </Box>
-                </TableCell>
-                <TableCell sx={{ border: 0, p: 0 }} />
-              </TableRow>
-              <TableRow>
-                <TableCell />
-                <TableCell align="center" sx={{ minWidth: 150 }}>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                    Colibri
-                  </Typography>
-                </TableCell>
-                <TableCell
-                  align="center"
-                  sx={{
-                    minWidth: 150,
-                    pt: 2.5,
-                    backgroundColor: "rgba(25,118,210,0.10)",
-                    borderTop: "2px solid",
-                    borderLeft: "2px solid",
-                    borderRight: "2px solid",
-                    borderColor: "primary.main",
-                  }}
-                >
-                  <Typography variant="subtitle2" sx={{ fontWeight: 800, color: "#0b3d91" }}>
-                    Plus
-                  </Typography>
-                </TableCell>
-                <TableCell
-                  align="center"
-                  sx={{ minWidth: 150, backgroundColor: "rgba(245,179,1,0.14)" }}
-                >
-                  <Typography variant="subtitle2" sx={{ fontWeight: 800, color: "#3a2c00" }}>
-                    Gold
-                  </Typography>
-                </TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {features.map((f, fi) => (
-                <TableRow key={f.label} hover>
-                  <TableCell>{f.label}</TableCell>
-                  <TableCell align="center">
-                    <FeatureCell value={f.free} />
-                  </TableCell>
-                  <TableCell
-                    align="center"
-                    sx={{
-                      backgroundColor: "rgba(25,118,210,0.06)",
-                      borderLeft: "2px solid",
-                      borderRight: "2px solid",
-                      borderLeftColor: "primary.main",
-                      borderRightColor: "primary.main",
-                      ...(fi === features.length - 1
-                        ? { borderBottom: "2px solid", borderBottomColor: "primary.main" }
-                        : {}),
-                    }}
-                  >
-                    <FeatureCell value={f.plus} />
-                  </TableCell>
-                  <TableCell align="center" sx={{ backgroundColor: "rgba(245,179,1,0.07)" }}>
-                    <FeatureCell value={f.gold} />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          </Box>
-        </Card>
+        {/* Plans — only the key benefits, no comparison table */}
+        <Stack
+          direction={{ xs: "column", sm: "row" }}
+          spacing={2}
+          alignItems="stretch"
+        >
+          <PlanCard
+            title="Plus"
+            color="#1976d2"
+            badgeTier="plus"
+            subtitle={t("plus.planPlusDesc")}
+            popularLabel={t("plus.popular")}
+            benefits={[
+              t("plus.feature.badgeVisible"),
+              t("plus.feature.rank"),
+              t("plus.feature.featured"),
+              t("plus.feature.earlyAccess"),
+            ]}
+          />
+          <PlanCard
+            title="Business"
+            color="#8a6d00"
+            badgeTier="gold"
+            subtitle={t("plus.planBusinessDesc")}
+            benefits={[
+              t("plus.feature.prioritySupport"),
+              t("plus.feature.dedicatedAssistance"),
+            ]}
+            note={t("plus.everythingInPlus")}
+          />
+        </Stack>
 
         {/* Eligibility conditions */}
         <Card sx={{ p: 3 }}>
-          <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.5 }}>
-            <Typography variant="h6" sx={{ fontFamily: '"Unbounded", sans-serif' }}>
-              Certification requirements
+          <Stack
+            direction="row"
+            spacing={1}
+            alignItems="center"
+            justifyContent="space-between"
+            sx={{ mb: 0.5 }}
+          >
+            <Typography variant="h6" sx={{ fontFamily: '"Lexend", sans-serif' }}>
+              {t("plus.requirementsTitle")}
             </Typography>
+            {user && tier !== undefined && (
+              <Chip
+                size="small"
+                label={
+                  memberTier === "gold"
+                    ? "Business"
+                    : memberTier === "plus"
+                    ? "Plus"
+                    : t("plus.planFree")
+                }
+                sx={{
+                  fontWeight: 800,
+                  bgcolor: memberTier === "gold" ? "rgba(245,197,24,0.18)" : undefined,
+                }}
+              />
+            )}
           </Stack>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            These requirements are checked when you apply and reviewed
-            regularly — if they are no longer met, the badge is
-            removed after a 7-day warning.
+            {t("plus.requirementsDesc")}
           </Typography>
 
           {!user ? (
             <Typography variant="body2" color="text.secondary">
-              Log in to see your certification progress.
+              {t("plus.loginProgress")}
             </Typography>
           ) : tier === undefined ? (
             <Typography variant="body2" color="text.secondary">
-              Loading your progress…
+              {t("plus.loadingProgress")}
             </Typography>
           ) : isGold(tier) ? (
             <Stack
@@ -530,36 +542,40 @@ const ColibriPlusView = () => {
               sx={{
                 p: 1.5,
                 borderRadius: 2,
+                cornerShape: "squircle",
                 bgcolor: "rgba(0,186,124,0.08)",
               }}
             >
-              <Check sx={{ color: "#00ba7c", fontSize: 20 }} />
+              <Check size={20} color="#2e7d32" />
               <Typography variant="body2" sx={{ fontWeight: 700 }}>
-                Gold certification active — requirements are reviewed
-                regularly by the team.
+                {t("plus.businessActive")}
               </Typography>
             </Stack>
           ) : elig === null ? (
             <Typography variant="body2" color="text.secondary">
-              Loading your progress…
+              {t("plus.loadingProgress")}
             </Typography>
           ) : (
             (() => {
               const conditions = [
                 {
-                  label: `Account active for at least ${MIN_ACCOUNT_AGE_DAYS} days`,
+                  label: t("plus.condition.accountAge", {
+                    days: MIN_ACCOUNT_AGE_DAYS,
+                  }),
                   ok: elig.stats.accountAgeDays >= MIN_ACCOUNT_AGE_DAYS,
                   value: `${elig.stats.accountAgeDays}d`,
                 },
                 {
-                  label: `At least ${MIN_FOLLOWERS} followers`,
+                  label: t("plus.condition.followers", { count: MIN_FOLLOWERS }),
                   ok: elig.stats.followers >= MIN_FOLLOWERS,
-                  value: `${elig.stats.followers} followers`,
+                  value: t("plus.value.followers", {
+                    count: elig.stats.followers,
+                  }),
                 },
                 {
-                  label: `At least ${MIN_POSTS} posts`,
+                  label: t("plus.condition.posts", { count: MIN_POSTS }),
                   ok: elig.stats.posts >= MIN_POSTS,
-                  value: `${elig.stats.posts} posts`,
+                  value: t("plus.value.posts", { count: elig.stats.posts }),
                 },
               ];
               const done = conditions.filter((c) => c.ok).length;
@@ -571,13 +587,16 @@ const ColibriPlusView = () => {
                       <Typography variant="body2" sx={{ fontWeight: 700 }}>
                         {allDone
                           ? memberTier === "plus"
-                            ? "Requirements met — your Plus badge is maintained."
-                            : "You are eligible — you can apply!"
-                          : `${done} of ${conditions.length} requirements met`}
+                            ? t("plus.status.maintained")
+                            : t("plus.status.eligible")
+                          : t("plus.status.progress", {
+                              done,
+                              total: conditions.length,
+                            })}
                       </Typography>
                       <Typography
                         variant="caption"
-                        sx={{ fontWeight: 800, color: allDone ? "#00ba7c" : "primary.main" }}
+                        sx={{ fontWeight: 800, color: allDone ? "#2e7d32" : "primary.main" }}
                       >
                         {done}/{conditions.length}
                       </Typography>
@@ -591,7 +610,7 @@ const ColibriPlusView = () => {
                         bgcolor: "action.hover",
                         "& .MuiLinearProgress-bar": {
                           borderRadius: 4,
-                          bgcolor: allDone ? "#00ba7c" : "primary.main",
+                          bgcolor: allDone ? "#2e7d32" : "primary.main",
                         },
                       }}
                     />
@@ -605,6 +624,7 @@ const ColibriPlusView = () => {
                       sx={{
                         p: 1,
                         borderRadius: 2,
+                        cornerShape: "squircle",
                         bgcolor: c.ok
                           ? "rgba(0,186,124,0.08)"
                           : "rgba(0,0,0,0.03)",
@@ -620,14 +640,14 @@ const ColibriPlusView = () => {
                           alignItems: "center",
                           justifyContent: "center",
                           flexShrink: 0,
-                          bgcolor: c.ok ? "#00ba7c" : "#bdbdbd",
+                          bgcolor: c.ok ? "#2e7d32" : "#bdbdbd",
                           color: "#fff",
                         }}
                       >
                         {c.ok ? (
-                          <Check sx={{ fontSize: 16 }} />
+                          <Check size={16} />
                         ) : (
-                          <Remove sx={{ fontSize: 16 }} />
+                          <Remove size={16} />
                         )}
                       </Box>
                       <Typography
@@ -643,7 +663,7 @@ const ColibriPlusView = () => {
                         variant="caption"
                         sx={{
                           fontWeight: 800,
-                          color: c.ok ? "#00ba7c" : "text.disabled",
+                          color: c.ok ? "#2e7d32" : "text.disabled",
                           whiteSpace: "nowrap",
                         }}
                       >
@@ -659,11 +679,14 @@ const ColibriPlusView = () => {
             <Box sx={{ mt: 2.5 }}>{renderCta()}</Box>
           )}
         </Card>
-      </Stack>
-      <Divider sx={{ my: 3 }} />
-      <Footer />
+        <Divider sx={{ my: 1 }} />
+        <Footer />
+          </Stack>
+        }
+        wide
+      />
     </Container>
   );
 };
 
-export default ColibriPlusView;
+export default GlobalPlusView;

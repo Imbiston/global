@@ -1,13 +1,15 @@
 import { Typography } from "@mui/material";
 import React from "react";
 import { Link } from "react-router-dom";
+import { useI18n } from "../helpers/i18n";
 
 const Copyright = () => {
+  const { t } = useI18n();
   return (
     <Typography variant="subtitle1" color="text.secondary">
-      Copyright © 2022{" "}
+      {t("copyright.text")}{" "}
       <Link to="/" color="inherit">
-        Colibri
+        Global
       </Link>
     </Typography>
   );

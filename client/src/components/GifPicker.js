@@ -1,39 +1,74 @@
 import {
-  CircularProgress,
+  Box,
+  Button,
+  Chip,
   Dialog,
   DialogContent,
-  DialogTitle,
+  Drawer,
   IconButton,
+  Skeleton,
+  Stack,
   TextField,
   Tooltip,
   Typography,
+  useMediaQuery,
+  useTheme,
 } from "@mui/material";
-import { Box } from "@mui/system";
 import React, { useEffect, useRef, useState } from "react";
-import Close from "@mui/icons-material/Close";
-import Gif from "@mui/icons-material/Gif";
-import Search from "@mui/icons-material/Search";
-import HorizontalStack from "./util/HorizontalStack";
+import {
+  X as CloseIcon,
+  Gif as GifRounded,
+  MagnifyingGlass as SearchRounded,
+} from "@phosphor-icons/react";
+import { useI18n } from "../helpers/i18n";
 
 const GIPHY_KEY = process.env.REACT_APP_GIPHY_API_KEY;
 const API = "https://api.giphy.com/v1/gifs";
+
+// Quick searches shown as chips: "" = trending.
+const SUGGESTIONS = [
+  { labelKey: "gif.trending", query: "" },
+  { labelKey: "gif.happy", query: "happy" },
+  { labelKey: "gif.love", query: "love" },
+  { labelKey: "gif.lol", query: "lol" },
+  { labelKey: "gif.wow", query: "wow" },
+  { labelKey: "gif.sad", query: "sad" },
+];
+
+const previewUrl = (gif) =>
+  gif?.images?.fixed_width_small?.url ||
+  gif?.images?.fixed_height_small?.url ||
+  gif?.images?.fixed_height?.url;
 
 // GIF picker powered by the free GIPHY API.
 // Requires REACT_APP_GIPHY_API_KEY in client/.env
 // (free key: https://developers.giphy.com)
 const GifPicker = ({ onSelect, size = 20 }) => {
+  const { t } = useI18n();
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [gifs, setGifs] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const debounceRef = useRef(null);
+  const abortRef = useRef(null);
+
+  const close = () => {
+    setOpen(false);
+    if (abortRef.current) abortRef.current.abort();
+  };
 
   const search = async (q) => {
     if (!GIPHY_KEY) {
-      setError("Missing REACT_APP_GIPHY_API_KEY in .env");
+      setError(t("gif.notConfigured"));
+      setGifs([]);
       return;
     }
+    if (abortRef.current) abortRef.current.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setLoading(true);
     setError("");
     try {
@@ -44,174 +79,272 @@ const GifPicker = ({ onSelect, size = 20 }) => {
         rating: "pg-13",
       });
       if (q) params.set("q", q);
-      const res = await fetch(`${API}/${endpoint}?${params}`);
+      const res = await fetch(`${API}/${endpoint}?${params}`, {
+        signal: controller.signal,
+      });
       const json = await res.json();
-      setGifs(Array.isArray(json.data) ? json.data : []);
+      if (!controller.signal.aborted) {
+        setGifs(Array.isArray(json.data) ? json.data : []);
+      }
     } catch (err) {
-      console.log(err);
-      setError("Failed to load GIFs");
+      if (err.name !== "AbortError") {
+        setError(t("gif.loadFailed"));
+        setGifs([]);
+      }
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   };
 
-  useEffect(() => {
-    if (open) search("");
-  }, [open]);
-
-  // Debounced search as the user types
+  // Fetch on open and debounce while typing.
   useEffect(() => {
     if (!open) return;
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => search(query.trim()), 400);
-    return () => clearTimeout(debounceRef.current);
-  }, [query, open]);
+    const q = query.trim();
+    const timer = setTimeout(() => search(q), q ? 350 : 0);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, query]);
 
   const pick = (gif) => {
-    const url =
-      gif && gif.images && gif.images.fixed_height && gif.images.fixed_height.url;
+    const url = gif?.images?.fixed_height?.url || gif?.images?.original?.url;
     if (url) onSelect(url);
-    setOpen(false);
+    close();
   };
+
+  const header = (
+    <Stack direction="row" justifyContent="space-between" alignItems="center">
+      <Stack direction="row" spacing={1} alignItems="center">
+        <Box
+          sx={{
+            width: 36,
+            height: 36,
+            borderRadius: "50%",
+            bgcolor: "primary.main",
+            color: "primary.contrastText",
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            flexShrink: 0,
+          }}
+        >
+          <GifRounded size={18} />
+        </Box>
+        <Box>
+          <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+            {t("gif.title")}
+          </Typography>
+          <Typography variant="caption" color="text.secondary">
+            {t("gif.subtitle")}
+          </Typography>
+        </Box>
+      </Stack>
+      <IconButton
+        size="small"
+        onClick={close}
+        aria-label={t("gif.closeAria")}
+      >
+        <CloseIcon size={20} />
+      </IconButton>
+    </Stack>
+  );
+
+  const tiles = loading
+    ? Array.from({ length: 6 }).map((_, i) => (
+        <Skeleton
+          key={i}
+          variant="rounded"
+          sx={{ aspectRatio: "1 / 1", borderRadius: 2 }}
+        />
+      ))
+    : gifs.map((gif) => (
+        <Tooltip
+          key={gif.id}
+          title={gif.title || "GIF"}
+          arrow
+          placement="top"
+        >
+          <Box
+            component="button"
+            type="button"
+            onClick={() => pick(gif)}
+            sx={{
+              p: 0,
+              border: "1px solid",
+              borderColor: "divider",
+              borderRadius: 2,
+              cornerShape: "squircle",
+              overflow: "hidden",
+              cursor: "pointer",
+              bgcolor: "action.hover",
+              aspectRatio: "1 / 1",
+              transition: "all 0.15s ease",
+              "& img": {
+                width: "100%",
+                height: "100%",
+                display: "block",
+                objectFit: "cover",
+              },
+              "&:hover": {
+                borderColor: "primary.main",
+                boxShadow: 2,
+              },
+            }}
+          >
+            <img
+              src={previewUrl(gif)}
+              alt={gif.title || "GIF"}
+              loading="lazy"
+            />
+          </Box>
+        </Tooltip>
+      ));
+
+  const body = (
+    <Stack spacing={1.5}>
+      <TextField
+        fullWidth
+        placeholder={t("gif.searchPlaceholder")}
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        InputProps={{
+          startAdornment: (
+            <SearchRounded
+              size={18}
+              style={{ marginRight: 8, opacity: 0.6 }}
+            />
+          ),
+          endAdornment: query ? (
+            <IconButton
+              size="small"
+              onClick={() => setQuery("")}
+              aria-label={t("gif.clearSearch")}
+            >
+              <CloseIcon size={20} />
+            </IconButton>
+          ) : null,
+        }}
+      />
+
+      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
+        {SUGGESTIONS.map((s) => (
+          <Chip
+            key={s.labelKey}
+            label={t(s.labelKey)}
+            size="small"
+            color={query === s.query ? "primary" : "default"}
+            variant={query === s.query ? "filled" : "outlined"}
+            onClick={() => setQuery(s.query)}
+          />
+        ))}
+      </Box>
+
+      {error && (
+        <Stack spacing={1} alignItems="center" sx={{ py: 4 }}>
+          <Typography color="error" variant="body2" textAlign="center">
+            {error}
+          </Typography>
+          <Button
+            size="small"
+            variant="outlined"
+            onClick={() => search(query.trim())}
+          >
+            {t("gif.retry")}
+          </Button>
+        </Stack>
+      )}
+
+      {!error && !loading && gifs.length === 0 && (
+        <Stack
+          spacing={1}
+          alignItems="center"
+          sx={{ py: 6, color: "text.secondary" }}
+        >
+          <GifRounded size={40} />
+          <Typography variant="body2">{t("gif.noResults")}</Typography>
+        </Stack>
+      )}
+
+      {(loading || gifs.length > 0) && (
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))",
+            gap: 1,
+          }}
+        >
+          {tiles}
+        </Box>
+      )}
+
+      <Typography
+        variant="caption"
+        color="text.secondary"
+        sx={{ textAlign: "right", pt: 0.5 }}
+      >
+        {t("gif.poweredBy")}{" "}
+        <a
+          href="https://giphy.com"
+          target="_blank"
+          rel="noreferrer"
+          style={{ fontWeight: 700 }}
+        >
+          GIPHY
+        </a>
+      </Typography>
+    </Stack>
+  );
 
   return (
     <>
-      <Tooltip title="Add a GIF" arrow>
+      <Tooltip title={t("gif.add")} arrow>
         <span>
           <IconButton
             size="small"
             onClick={() => setOpen(true)}
-            aria-label="Add a GIF"
+            aria-label={t("gif.add")}
+            aria-expanded={open}
           >
-            <Gif sx={{ fontSize: size }} />
+            <GifRounded size={size} />
           </IconButton>
         </span>
       </Tooltip>
 
-      <Dialog
-        open={open}
-        onClose={() => setOpen(false)}
-        maxWidth="md"
-        fullWidth
-        PaperProps={{ sx: { borderRadius: 3 } }}
-      >
-        <DialogTitle sx={{ pb: 1 }}>
-          <HorizontalStack justifyContent="space-between" alignItems="center">
-            <HorizontalStack spacing={1} alignItems="center">
-              <Gif sx={{ fontSize: 22 }} />
-              <Box>
-                <Typography variant="h6" component="div">
-                  GIFs
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  Search and pick a GIF to insert in your post
-                </Typography>
-              </Box>
-            </HorizontalStack>
-            <IconButton
-              size="small"
-              onClick={() => setOpen(false)}
-              aria-label="Close GIF picker"
-            >
-              <Close />
-            </IconButton>
-          </HorizontalStack>
-        </DialogTitle>
-        <DialogContent dividers sx={{ pt: 2 }}>
-          <TextField
-            fullWidth
-            size="small"
-            placeholder="Search GIFs..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            InputProps={{
-              startAdornment: (
-                <Search
-                  sx={{ mr: 1, opacity: 0.6, fontSize: 18 }}
-                />
-              ),
-            }}
-            sx={{ mb: 2, bgcolor: "white" }}
-          />
-
-          {error && (
-            <Typography color="error" variant="body2" sx={{ mb: 2 }}>
-              {error}
-            </Typography>
-          )}
-
-          {loading ? (
-            <Box
-              sx={{
-                display: "flex",
-                justifyContent: "center",
-                py: 6,
-              }}
-            >
-              <CircularProgress size={32} />
-            </Box>
-          ) : gifs.length === 0 ? (
-            <Box
-              sx={{
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                gap: 1,
-                py: 6,
-                color: "text.secondary",
-              }}
-            >
-              <Gif sx={{ fontSize: 40 }} />
-              <Typography variant="body2">No GIFs found</Typography>
-            </Box>
-          ) : (
-            <Box
-              sx={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))",
-                gap: 1,
-              }}
-            >
-              {gifs.map((gif) => (
-                <Tooltip
-                  key={gif.id}
-                  title={gif.title || "GIF"}
-                  arrow
-                  placement="top"
-                >
-                  <Box
-                    component="button"
-                    type="button"
-                    onClick={() => pick(gif)}
-                    sx={{
-                      padding: 0,
-                      border: "1px solid",
-                      borderColor: "grey.200",
-                      borderRadius: 2,
-                      overflow: "hidden",
-                      cursor: "pointer",
-                      background: "none",
-                      transition: "all 0.15s ease",
-                      "&:hover": {
-                        borderColor: "primary.main",
-                        transform: "scale(1.03)",
-                        boxShadow: 2,
-                      },
-                    }}
-                  >
-                    <img
-                      src={gif.images.fixed_height_small.url}
-                      alt={gif.title || "GIF"}
-                      loading="lazy"
-                      style={{ width: "100%", display: "block" }}
-                    />
-                  </Box>
-                </Tooltip>
-              ))}
-            </Box>
-          )}
-        </DialogContent>
-      </Dialog>
+      {isMobile ? (
+        <Drawer
+          anchor="bottom"
+          open={open}
+          onClose={close}
+          PaperProps={{
+            sx: {
+              borderRadius: "16px 16px 0 0",
+              cornerShape: "squircle",
+              height: "85dvh",
+              display: "flex",
+              flexDirection: "column",
+            },
+          }}
+        >
+          <Box sx={{ px: 2, pt: 1.5, pb: 1, flexShrink: 0 }}>{header}</Box>
+          <Box sx={{ flex: 1, overflowY: "auto", px: 2, pb: 3 }}>
+            {body}
+          </Box>
+        </Drawer>
+      ) : (
+        <Dialog
+          open={open}
+          onClose={close}
+          maxWidth="md"
+          fullWidth
+          PaperProps={{
+            sx: { borderRadius: "16px", cornerShape: "squircle" },
+          }}
+        >
+          <DialogContent sx={{ p: 2 }}>
+            <Box sx={{ mb: 2 }}>{header}</Box>
+            {body}
+          </DialogContent>
+        </Dialog>
+      )}
     </>
   );
 };

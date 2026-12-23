@@ -11,7 +11,7 @@ const P = "postit";
 // api.imgur.com). If Imgur is not configured or fails, we fall back to
 // storing a compressed base64 copy in RTDB served at
 // https://wouaff.web.app/img/<id>.
-export const IMAGE_BASE_URL = "https://wouaff.web.app/img/";
+export const IMAGE_BASE_URL = "https://wouaff.web.app/i/";
 const IMGUR_API = "https://api.imgur.com/3/image";
 const IMGUR_CLIENT_ID = process.env.REACT_APP_IMGUR_CLIENT_ID || "";
 
@@ -19,7 +19,7 @@ const MAX_INPUT_BYTES = 10 * 1024 * 1024; // 10 MB source file
 const MAX_DIMENSION = 1600;
 const MAX_BASE64_LENGTH = 480000; // ~360 KB binary — RTDB fallback cap
 
-const IMG_ID_REGEX = /\/img\/([A-Za-z0-9_-]{8,40})/;
+const IMG_ID_REGEX = /\/(?:img|i)\/([A-Za-z0-9_-]{8,40})/;
 
 export const imageIdFromUrl = (url) => {
   const match = typeof url === "string" && url.match(IMG_ID_REGEX);
@@ -149,6 +149,59 @@ const uploadToRtdb = async (blob, mime, width, height) => {
     createdAt: Date.now(),
   });
   return IMAGE_BASE_URL + newRef.key;
+};
+
+// Shrink a compressed blob until its base64 form fits the RTDB fallback cap.
+const shrinkToFit = async (blob, mime, width, height) => {
+  let current = { blob, width, height };
+  let factor = 0.7;
+  for (let i = 0; i < 4 && current.blob.size * (4 / 3) > MAX_BASE64_LENGTH; i++) {
+    const w = Math.max(1, Math.round(current.width * factor));
+    const h = Math.max(1, Math.round(current.height * factor));
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(await loadBitmap(current.blob), 0, 0, w, h);
+    const next = await canvasToBlob(canvas, mime, 0.7);
+    if (!next) break;
+    current = { blob: next, width: w, height: h };
+    factor = 0.8;
+  }
+  return current;
+};
+
+const validateImageFile = (file) => {
+  const user = isLoggedIn();
+  if (!user) return "Not logged in";
+  if (!file || !file.type || !file.type.startsWith("image/")) {
+    return "File must be an image";
+  }
+  if (file.size > MAX_INPUT_BYTES) return "Image must be under 10 MB";
+  return null;
+};
+
+// Profile pictures / banners: same as post images — the compressed image is
+// saved as base64 inside Global's database and referenced by its /i/<id> URL.
+// Never sent to a third-party host.
+export const uploadGlobalImage = async (file) => {
+  const rl = hitRateLimit("uploadImage", 20, 60 * 60 * 1000);
+  if (!rl.allowed) return { error: rateLimitError(rl.retryAfterSec) };
+
+  const invalid = validateImageFile(file);
+  if (invalid) return { error: invalid };
+
+  try {
+    const { blob, mime, width, height } = await compressImage(file);
+    const fitted = await shrinkToFit(blob, mime, width, height);
+    const url = await uploadToRtdb(fitted.blob, mime, fitted.width, fitted.height);
+    return { url };
+  } catch (err) {
+    console.log(err);
+    return { error: err.message || "Upload failed" };
+  }
 };
 
 // Upload a user-picked image: compress -> host (catbox, RTDB fallback)

@@ -23,7 +23,7 @@ const MessageContent = ({ text }) => {
             key={`u${i}`}
             href={urls[i]}
             target="_blank"
-            rel="noreferrer"
+            rel="nofollow ugc noopener noreferrer"
             style={{ color: "inherit", textDecoration: "underline" }}
           >
             {urls[i]}

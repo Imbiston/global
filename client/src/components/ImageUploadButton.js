@@ -4,19 +4,19 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import Image from "@mui/icons-material/Image";
+import { Image as ImageIcon } from "@phosphor-icons/react";
 import React, { useRef, useState } from "react";
 import { uploadPostImage } from "../api/images";
 import { isLoggedIn } from "../helpers/authHelper";
+import { useI18n } from "../helpers/i18n";
 import { useNavigate } from "react-router-dom";
 
 const MAX_SIZE = 10 * 1024 * 1024; // 10 MB source file
 
 // Image upload button: picks a file, compresses it and stores it in the
-// RTDB (free tier — no Firebase Storage), then calls
-// onUploaded("https://wouaff.web.app/img/<id>") so the parent can
-// insert ![](url) in the markdown content.
+// RTDB (free tier — no Firebase Storage), then calls onUploaded(url).
 const ImageUploadButton = ({ onUploaded, size = 20 }) => {
+  const { t } = useI18n();
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
   const inputRef = useRef(null);
@@ -34,11 +34,11 @@ const ImageUploadButton = ({ onUploaded, size = 20 }) => {
     }
 
     if (!file.type.startsWith("image/")) {
-      setError("File must be an image");
+      setError(t("upload.mustBeImage"));
       return;
     }
     if (file.size > MAX_SIZE) {
-      setError("Image must be under 10 MB");
+      setError(t("upload.tooLarge"));
       return;
     }
 
@@ -49,11 +49,12 @@ const ImageUploadButton = ({ onUploaded, size = 20 }) => {
       if (result.error) {
         setError(result.error);
       } else {
-        onUploaded(result.url);
+        // No alt text: just insert the image.
+        onUploaded(result.url, "");
       }
     } catch (err) {
       console.log(err);
-      setError("Upload failed");
+      setError(t("upload.failed"));
     } finally {
       setUploading(false);
     }
@@ -68,18 +69,18 @@ const ImageUploadButton = ({ onUploaded, size = 20 }) => {
         hidden
         onChange={handleFile}
       />
-      <Tooltip title="Add an image" arrow>
+      <Tooltip title={t("upload.add")} arrow>
         <span>
           <IconButton
             size="small"
             disabled={uploading}
             onClick={() => inputRef.current && inputRef.current.click()}
-            aria-label="Add an image"
+            aria-label={t("upload.add")}
           >
             {uploading ? (
               <CircularProgress size={size} />
             ) : (
-              <Image sx={{ fontSize: size }} />
+              <ImageIcon size={size} />
             )}
           </IconButton>
         </span>

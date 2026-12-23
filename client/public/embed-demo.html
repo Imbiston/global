@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Global · Intégrer un post</title>
+    <style>
+      :root {
+        --bg: #f6f7f9;
+        --card: #ffffff;
+        --text: #1d1f23;
+        --muted: #61656d;
+        --border: rgba(0, 0, 0, 0.09);
+        --primary: #1976d2;
+        --code-bg: #f0f2f5;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0d1117;
+          --card: #11161d;
+          --text: #e6e8eb;
+          --muted: rgba(230, 232, 235, 0.65);
+          --border: rgba(255, 255, 255, 0.1);
+          --code-bg: #0a0e13;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        padding: 32px 16px;
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      main { max-width: 720px; margin: 0 auto; }
+      header { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+      .logo {
+        width: 36px; height: 36px; display: block;
+      }
+      h1 { font-size: 1.35rem; margin: 0; }
+      p.lead { color: var(--muted); margin: 0 0 24px; line-height: 1.5; }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 18px;
+        margin-bottom: 18px;
+      }
+      .row { display: flex; gap: 12px; flex-wrap: wrap; }
+      .row > label { flex: 1 1 180px; min-width: 0; }
+      label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px; }
+      input, select {
+        width: 100%;
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--bg);
+        color: var(--text);
+        font: inherit;
+      }
+      input:focus, select:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
+      .hint { font-size: 0.78rem; color: var(--muted); margin-top: 6px; }
+      .preview {
+        margin-top: 16px;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        overflow: hidden;
+        background: var(--bg);
+      }
+      iframe { display: block; width: 100%; border: 0; }
+      pre {
+        margin: 12px 0 0;
+        padding: 14px;
+        border-radius: 12px;
+        background: var(--code-bg);
+        border: 1px solid var(--border);
+        overflow-x: auto;
+        font-size: 12.5px;
+        line-height: 1.6;
+        white-space: pre-wrap;
+        word-break: break-all;
+      }
+      button {
+        margin-top: 12px;
+        padding: 10px 18px;
+        border: 0;
+        border-radius: 10px;
+        background: var(--primary);
+        color: #fff;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:active { transform: translateY(1px); }
+      footer { color: var(--muted); font-size: 0.8rem; text-align: center; margin-top: 28px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <img class="logo" src="logo.png" alt="Global" />
+        <h1>Intégrer un post Global</h1>
+      </header>
+      <p class="lead">
+        Colle l’identifiant d’un post (l’URL <code>/p/&lt;id&gt;</code>) et choisis
+        le thème : le code HTML est généré tout seul. Tu peux ensuite le coller
+        sur n’importe quel autre site.
+      </p>
+
+      <section class="card">
+        <div class="row">
+          <label>
+            Post ID ou URL
+            <input id="post" value="" placeholder="ex. AbC123xyz ou https://wouaff.web.app/p/AbC123xyz" />
+            <div class="hint">Ouvre un post sur Global et copie son adresse.</div>
+          </label>
+          <label>
+            Thème
+            <select id="theme">
+              <option value="auto">Auto (suit le système)</option>
+              <option value="light">Clair</option>
+              <option value="dark">Sombre</option>
+            </select>
+          </label>
+          <label>
+            Largeur (px)
+            <input id="width" type="number" min="200" value="550" />
+          </label>
+          <label>
+            Hauteur (px)
+            <input id="height" type="number" min="150" value="467" />
+          </label>
+        </div>
+
+        <div class="preview">
+          <iframe id="preview" title="Aperçu du post" height="380" loading="lazy"></iframe>
+        </div>
+
+        <pre id="code"></pre>
+        <button id="copy" type="button">Copier le code</button>
+      </section>
+
+      <footer>Global · <a href="https://wouaff.web.app" style="color: inherit">wouaff.web.app</a></footer>
+    </main>
+
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const origin = "https://wouaff.web.app";
+
+      const postId = () => {
+        const raw = ($("post").value || "").trim();
+        if (!raw) return "";
+        const match = raw.match(/\/p\/([^/?#]+)/) || raw.match(/\/embed\/post\/([^/?#]+)/);
+        return match ? decodeURIComponent(match[1]) : raw;
+      };
+
+      const frameSrc = () => {
+        const id = postId();
+        if (!id) return "";
+        return `${origin}/embed/post/${encodeURIComponent(id)}?theme=${$("theme").value}`;
+      };
+
+      const embedCode = () => {
+        const id = postId();
+        if (!id) return "<!-- Colle un post ID au-dessus -->";
+        return (
+          `<iframe src="${frameSrc()}" width="${$("width").value}" height="${$("height").value}" ` +
+          `style="border:0;max-width:100%;color-scheme:normal" loading="lazy" ` +
+          `title="Publication Global"></iframe>`
+        );
+      };
+
+      const render = () => {
+        const src = frameSrc();
+        const preview = $("preview");
+        if (src) preview.src = src;
+        else preview.removeAttribute("src");
+        $("code").textContent = embedCode();
+      };
+
+      ["post", "theme", "width", "height"].forEach((id) => {
+        $(id).addEventListener("input", render);
+        $(id).addEventListener("change", render);
+      });
+
+      $("copy").addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(embedCode());
+          $("copy").textContent = "Copié !";
+          setTimeout(() => ($("copy").textContent = "Copier le code"), 1500);
+        } catch (e) {
+          $("copy").textContent = "Copie impossible";
+        }
+      });
+
+      render();
+    </script>
+  </body>
+</html>

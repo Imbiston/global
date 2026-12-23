@@ -1,8 +1,10 @@
 import { Box, Button, Stack, TextField } from "@mui/material";
 import React, { useState } from "react";
+import { useI18n } from "../helpers/i18n";
 import MarkdownEditor from "./MarkdownEditor";
 
 const ContentUpdateEditor = (props) => {
+  const { t } = useI18n();
   const [content, setContent] = useState(props.originalContent);
   const [error, setError] = useState("");
 
@@ -40,6 +42,7 @@ const ContentUpdateEditor = (props) => {
             error={error.length !== 0}
             helperText={error}
             rows={8}
+            inputProps={{ maxLength: 20000 }}
           />
         ) : (
           <TextField
@@ -47,19 +50,19 @@ const ContentUpdateEditor = (props) => {
             fullWidth
             margin="normal"
             name="content"
-            sx={{ backgroundColor: "white" }}
             onChange={handleChange}
             error={error.length !== 0}
             helperText={error}
             multiline
+            inputProps={{ maxLength: 20000 }}
           />
         )}
         <Button
           type="submit"
           variant="outlined"
-          sx={{ backgroundColor: "white", mt: 1 }}
+          sx={{ mt: 1 }}
         >
-          Update
+          {t("comment.update")}
         </Button>
       </Stack>
     </Box>

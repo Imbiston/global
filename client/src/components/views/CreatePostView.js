@@ -9,7 +9,7 @@ import Sidebar from "../Sidebar";
 const CreatePostView = () => {
   return (
     <Container component="main">
-      <Navbar />
+      <Navbar hideOnLg />
       <GoBack />
       <GridLayout left={<PostEditor />} right={<Sidebar />} />
     </Container>

@@ -1,0 +1,26 @@
+/* Slow space-like drift of the Global logos on the blue auth panel.
+   Each logo moves in its own direction (set from the component) and
+   alternates, so nothing ever jumps. */
+@keyframes driftLogo {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(var(--rot, 0deg));
+  }
+  100% {
+    transform: translate3d(var(--dx, 20px), var(--dy, -16px), 0)
+      rotate(calc(var(--rot, 0deg) + var(--dr, 6deg)));
+  }
+}
+
+.drift-logo {
+  animation-name: driftLogo;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drift-logo {
+    animation: none;
+  }
+}

@@ -1,29 +1,37 @@
 import {
+  Box,
   Button,
-  Container,
+  Divider,
+  IconButton,
+  InputAdornment,
+  Link,
   Stack,
   TextField,
   Typography,
-  Link,
-  Alert,
 } from "@mui/material";
-import { Box } from "@mui/system";
 import React, { useState } from "react";
-import { signup } from "../../api/users";
-import { loginUser } from "../../helpers/authHelper";
+import { signup, loginWithGoogle } from "../../api/users";
+import { fetchProfile, loginUser } from "../../helpers/authHelper";
 import { useNavigate, Link as RouterLink } from "react-router-dom";
 import Copyright from "../Copyright";
 import ErrorAlert from "../ErrorAlert";
 import Logo from "../Logo";
+import AuthBrandPanel from "../AuthBrandPanel";
+import GoogleIcon from "../GoogleIcon";
+import { EyeSlash, Eye } from "@phosphor-icons/react";
 import { isLength, isEmail } from "validator";
+import { useI18n } from "../../helpers/i18n";
+import { useAntiBot } from "../../helpers/antiBot";
 
 const SignupView = () => {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const [serverError, setServerError] = useState("");
   const [errors, setErrors] = useState({});
+  const [showPassword, setShowPassword] = useState(false);
+  const { honeypot, setHoneypot, check } = useAntiBot();
 
   const [formData, setFormData] = useState({
-    username: "",
     email: "",
     password: "",
   });
@@ -38,34 +46,52 @@ const SignupView = () => {
     const errors = validate();
     if (Object.keys(errors).length !== 0) return;
 
-    const data = await signup(formData);
+    // Invisible anti-bot check (honeypot + delay + proof of work).
+    const bot = await check();
+    if (!bot.ok) {
+      setServerError(t("authError.botCheck"));
+      return;
+    }
+
+    // The legal notice under the form states the acceptance: no checkbox.
+    const data = await signup({
+      ...formData,
+      acceptedTerms: true,
+      ageConfirmed: true,
+    });
 
     if (data.error) {
       setServerError(data.error);
     } else {
       loginUser(data);
-      navigate("/");
+      // Configure the account (profile, interests, follows) right away;
+      // the email confirmation gate still applies.
+      navigate("/setup");
     }
+  };
+
+  const handleGoogle = async () => {
+    setServerError("");
+    const data = await loginWithGoogle();
+    if (data.cancelled) return;
+    if (data.error) {
+      setServerError(data.error);
+      return;
+    }
+    loginUser(data);
+    const profile = await fetchProfile(data.userId).catch(() => null);
+    navigate(profile && profile.onboarded === true ? "/" : "/setup");
   };
 
   const validate = () => {
     const errors = {};
 
-    if (
-      !/^[a-z0-9][a-z0-9._]{2,29}$/.test(
-        formData.username.trim().toLowerCase()
-      )
-    ) {
-      errors.username =
-        "3-30 chars: lowercase letters, numbers, _ and .";
-    }
-
     if (!isLength(formData.password, { min: 8 })) {
-      errors.password = "Must be at least 8 characters long";
+      errors.password = t("signup.passwordShort");
     }
 
     if (!isEmail(formData.email)) {
-      errors.email = "Must be a valid email address";
+      errors.email = t("signup.emailInvalid");
     }
 
     setErrors(errors);
@@ -74,68 +100,265 @@ const SignupView = () => {
   };
 
   return (
-    <Container component="main" maxWidth={"xs"} sx={{ mt: { xs: 2, md: 6 } }}>
-      <Stack alignItems="center">
-        <RouterLink to="/" style={{ marginBottom: 48, display: "block" }}>
-          <Logo height={96} />
-        </RouterLink>
-        <Typography variant="h5" gutterBottom>
-          Sign Up
-        </Typography>
-        <Typography color="text.secondary">
-          Already have an account? <Link to="/login">Login</Link>
-        </Typography>
-        <Box component="form" onSubmit={handleSubmit}>
-          <TextField
-            label="Username"
-            fullWidth
-            margin="normal"
-            autoFocus
-            required
-            id="username"
-            name="username"
-            onChange={handleChange}
-            error={errors.username !== undefined}
-            helperText={
-              errors.username ||
-              "Lowercase, 3-30 chars: letters, numbers, _ and ."
-            }
-          />
-          <TextField
-            label="Email Address"
-            fullWidth
-            margin="normal"
-            autoComplete="email"
-            required
-            id="email"
-            name="email"
-            onChange={handleChange}
-            error={errors.email !== undefined}
-            helperText={errors.email}
-          />
-          <TextField
-            label="Password"
-            fullWidth
-            required
-            margin="normal"
-            autoComplete="password"
-            id="password"
-            name="password"
-            type="password"
-            onChange={handleChange}
-            error={errors.password !== undefined}
-            helperText={errors.password}
-          />
-          <ErrorAlert error={serverError} />
-          <Button type="submit" fullWidth variant="contained" sx={{ my: 2 }}>
-            Sign Up
-          </Button>
+    <Box
+      component="main"
+      sx={{
+        minHeight: "100dvh",
+        display: "flex",
+        width: "100%",
+        // Clickable text uses the site's blue.
+        "& a": { color: "primary.main" },
+      }}
+    >
+      {/* Left half: the signup form, centered in its own space */}
+      <Box
+        sx={{
+          flex: 1,
+          minWidth: 0,
+          display: "flex",
+          position: "relative",
+          // Centered on both axes, whatever the page size.
+          alignItems: "center",
+          justifyContent: "center",
+          px: { xs: 2, sm: 5 },
+          py: 4,
+          overflowY: "auto",
+        }}
+      >
+        <Box sx={{ width: "100%", maxWidth: 420, mx: "auto" }}>
+          <Box
+            sx={{
+              display: { xs: "block", md: "none" },
+              textAlign: "center",
+              mb: 2,
+            }}
+          >
+            <RouterLink to="/">
+              <Logo height={64} />
+            </RouterLink>
+          </Box>
+
+          <Stack spacing={0.75} sx={{ mb: 3 }}>
+            <Typography
+              variant="h2"
+              sx={{
+                fontFamily: '"Lexend", sans-serif',
+                fontWeight: 800,
+                lineHeight: 1.1,
+                fontSize: { xs: 40, sm: 52, md: 58 },
+              }}
+            >
+              {t("signup.title")}
+            </Typography>
+            <Typography
+              variant="h5"
+              color="text.secondary"
+              sx={{
+                fontWeight: 400,
+                lineHeight: 1.35,
+                fontSize: { xs: 17, sm: 20, md: 22 },
+              }}
+            >
+              {t("signup.subtitle")}
+            </Typography>
+          </Stack>
+
+          <Box
+            component="form"
+            onSubmit={handleSubmit}
+            sx={{
+              "& .MuiOutlinedInput-root": {
+                borderRadius: "16px",
+                fontSize: 18,
+              },
+              "& .MuiOutlinedInput-input": {
+                paddingTop: "12px",
+                paddingBottom: "12px",
+                fontSize: 18,
+              },
+              "& .MuiInputLabel-root": { fontSize: 19 },
+              // No highlight on focus: the outline stays the same.
+              "& .MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline":
+                { borderColor: "divider" },
+              "& .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline":
+                { borderColor: "divider", borderWidth: 1 },
+              "& .MuiInputLabel-root.Mui-focused": { color: "text.secondary" },
+              // No autofill highlight either (saved email / password).
+              "& input:-webkit-autofill, & input:-webkit-autofill:hover, & input:-webkit-autofill:focus":
+                {
+                  WebkitBoxShadow: (theme) =>
+                    `0 0 0 1000px ${theme.palette.background.paper} inset`,
+                  WebkitTextFillColor: (theme) => theme.palette.text.primary,
+                  caretColor: (theme) => theme.palette.text.primary,
+                  transition: "background-color 9999s ease-out 0s",
+                },
+            }}
+          >
+            <Stack spacing={2}>
+              {/* Honeypot: invisible to humans, filled by bots. */}
+              <Box
+                aria-hidden
+                sx={{
+                  position: "absolute",
+                  left: "-9999px",
+                  width: 1,
+                  height: 1,
+                  overflow: "hidden",
+                }}
+              >
+                <TextField
+                  tabIndex={-1}
+                  autoComplete="off"
+                  label="Website"
+                  value={honeypot}
+                  onChange={(e) => setHoneypot(e.target.value)}
+                />
+              </Box>
+              <TextField
+                label={t("signup.email")}
+                autoFocus
+                fullWidth
+                autoComplete="email"
+                required
+                id="email"
+                name="email"
+                onChange={handleChange}
+                error={errors.email !== undefined}
+                helperText={errors.email}
+              />
+              <TextField
+                label={t("signup.password")}
+                fullWidth
+                required
+                autoComplete="new-password"
+                id="password"
+                name="password"
+                type={showPassword ? "text" : "password"}
+                onChange={handleChange}
+                error={errors.password !== undefined}
+                helperText={errors.password}
+                InputProps={{
+                  endAdornment: (
+                    <InputAdornment position="end">
+                      <IconButton
+                        size="small"
+                        disableRipple
+                        disableFocusRipple
+                        onClick={() => setShowPassword((v) => !v)}
+                        aria-label={
+                          showPassword
+                            ? t("login.hidePassword")
+                            : t("login.showPassword")
+                        }
+                        edge="end"
+                        sx={{
+                          "&:hover, &.Mui-focusVisible": {
+                            backgroundColor: "transparent",
+                          },
+                        }}
+                      >
+                        {showPassword ? (
+                          <EyeSlash size={20} />
+                        ) : (
+                          <Eye size={20} />
+                        )}
+                      </IconButton>
+                    </InputAdornment>
+                  ),
+                }}
+              />
+
+              {/* Legal notice instead of checkboxes: signing up means
+                  accepting it. */}
+              <Typography variant="caption" color="text.secondary">
+                {t("signup.legalPrefix")}{" "}
+                <Link component={RouterLink} to="/terms">
+                  {t("signup.termsLink")}
+                </Link>{" "}
+                {t("signup.andThe")}{" "}
+                <Link component={RouterLink} to="/privacy">
+                  {t("signup.privacyLink")}
+                </Link>
+                . {t("signup.ageShort")}
+              </Typography>
+
+              <ErrorAlert error={serverError} />
+
+              <Button
+                type="submit"
+                fullWidth
+                variant="contained"
+                sx={{
+                  py: 1.2,
+                  borderRadius: 999,
+                  fontWeight: 700,
+                  textTransform: "none",
+                }}
+              >
+                {t("auth.signup")}
+              </Button>
+
+              <Divider
+                sx={{
+                  color: "text.secondary",
+                  "&::before, &::after": { borderTopColor: "currentColor" },
+                }}
+              >
+                {t("login.or")}
+              </Divider>
+
+              <Button
+                fullWidth
+                variant="outlined"
+                onClick={handleGoogle}
+                startIcon={<GoogleIcon size={20} />}
+                sx={{
+                  py: 1.1,
+                  borderRadius: 999,
+                  fontWeight: 700,
+                  textTransform: "none",
+                }}
+              >
+                {t("signup.google")}
+              </Button>
+            </Stack>
+          </Box>
+
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            sx={{ textAlign: "center", mt: 2.5 }}
+          >
+            {t("signup.haveAccount")}{" "}
+            <Link
+              component={RouterLink}
+              to="/login"
+              sx={{ fontWeight: 700, color: "#1976d2" }}
+            >
+              {t("auth.login")}
+            </Link>
+          </Typography>
         </Box>
-        <Box sx={{ mt: 3 }}>
+
+        {/* Small, discreet copyright in the bottom-left corner */}
+        <Box
+          sx={{
+            position: "absolute",
+            bottom: 16,
+            left: { xs: 16, sm: 40 },
+            "& .MuiTypography-root": {
+              fontSize: 11,
+              color: "text.disabled",
+              lineHeight: 1.2,
+            },
+          }}
+        >
           <Copyright />
         </Box>
-      </Stack>
-    </Container>
+      </Box>
+
+      <AuthBrandPanel />
+    </Box>
   );
 };
 

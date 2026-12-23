@@ -1,5 +1,6 @@
 import { ref, get } from "firebase/database";
 import { db } from "../firebase";
+import { GRE_CONFIG } from "../engine/config";
 
 const P = "postit";
 const MAX_COMMENT_ENTRIES = 40;
@@ -132,7 +133,7 @@ const addAuthorWeight = (authorWeights, posterId, amount) => {
   if (!posterId) return;
   authorWeights.set(
     posterId,
-    Math.min(40, (authorWeights.get(posterId) || 0) + amount)
+    Math.max(0, Math.min(40, (authorWeights.get(posterId) || 0) + amount))
   );
 };
 
@@ -175,6 +176,8 @@ const buildContext = async (userId, allPosts) => {
     chatsSnap,
     viewsSnap,
     certSnap,
+    savedSnap,
+    repostsSnap,
   ] = await Promise.all([
     get(ref(db, `${P}/userPostLikes/${userId}`)),
     get(ref(db, `${P}/userPostComments/${userId}`)),
@@ -184,6 +187,8 @@ const buildContext = async (userId, allPosts) => {
     get(ref(db, `${P}/userChats/${userId}`)),
     get(ref(db, `${P}/userPostViews/${userId}`)),
     get(ref(db, "certifications")),
+    get(ref(db, `${P}/savedPosts/${userId}`)),
+    get(ref(db, `${P}/userReposts/${userId}`)),
   ]);
 
   const keywords = new Map();
@@ -191,17 +196,17 @@ const buildContext = async (userId, allPosts) => {
   const following = new Set();
   const followers = new Set();
   const chatPartners = new Map();
+  const seenPosts = new Set();
   const profile = profileSnap.exists() ? profileSnap.val() : {};
 
-  if (profile.interests) {
-    addVectorToKeywords(
-      keywords,
-      buildVector([{ text: profile.interests, title: true }], idf),
-      12
-    );
-  }
   if (profile.bio) {
     addVectorToKeywords(keywords, buildVector([{ text: profile.bio }], idf), 4);
+  }
+
+  // Topics chosen during the setup: a strong, explicit interest signal.
+  if (profile.interests) {
+    const topics = String(profile.interests).replace(/,/g, " ");
+    addVectorToKeywords(keywords, buildVector([{ text: topics }], idf), 6);
   }
 
   if (likesSnap.exists()) {
@@ -211,6 +216,41 @@ const buildContext = async (userId, allPosts) => {
       addVectorToKeywords(keywords, buildPostVector(post, idf), 6);
       addAuthorWeight(authorWeights, getPosterId(post), 8);
     });
+  }
+
+  // Saved posts and reposts are strong explicit interest signals.
+  if (savedSnap.exists()) {
+    savedSnap.forEach((child) => {
+      const post = postById.get(child.key);
+      if (!post) return;
+      addVectorToKeywords(keywords, buildPostVector(post, idf), 5);
+      addAuthorWeight(authorWeights, getPosterId(post), 5);
+    });
+  }
+
+  if (repostsSnap.exists()) {
+    repostsSnap.forEach((child) => {
+      const post = postById.get(child.key);
+      if (!post) return;
+      addVectorToKeywords(keywords, buildPostVector(post, idf), 4);
+      addAuthorWeight(authorWeights, getPosterId(post), 4);
+    });
+  }
+
+  // Recent searches reveal intent too (stored locally by the search page).
+  try {
+    const searches =
+      JSON.parse(localStorage.getItem("Global:recentSearches")) || [];
+    searches.slice(0, 8).forEach((term) => {
+      if (typeof term !== "string" || !term.trim()) return;
+      addVectorToKeywords(
+        keywords,
+        buildVector([{ text: term, title: true }], idf),
+        3
+      );
+    });
+  } catch (e) {
+    // Search history is optional.
   }
 
   const commentEntries = [];
@@ -254,7 +294,9 @@ const buildContext = async (userId, allPosts) => {
   }
 
   if (followersSnap.exists()) {
-    followersSnap.forEach((child) => followers.add(child.key));
+    followersSnap.forEach((child) => {
+      followers.add(child.key);
+    });
   }
 
   // Certified authors get a ranking boost: gold "verified" accounts
@@ -295,6 +337,21 @@ const buildContext = async (userId, allPosts) => {
     viewsSnap.forEach((child) => {
       viewed.push({ postId: child.key, ...(child.val() || {}) });
     });
+
+    // Everything already seen is penalized later, so the feed keeps
+    // surfacing fresh content instead of repeating itself.
+    viewed.forEach(({ postId }) => seenPosts.add(postId));
+
+    // A quick scroll-away is a negative signal: dampen that topic/author.
+    viewed
+      .filter((v) => (v.dwellMs || 0) < 2000)
+      .slice(0, 20)
+      .forEach(({ postId }) => {
+        const post = postById.get(postId);
+        if (!post) return;
+        addVectorToKeywords(keywords, buildPostVector(post, idf), -0.5);
+        addAuthorWeight(authorWeights, getPosterId(post), -1);
+      });
 
     viewed
       .sort((a, b) => (b.dwellMs || 0) - (a.dwellMs || 0))
@@ -362,31 +419,55 @@ const buildContext = async (userId, allPosts) => {
     seedUserIds,
     socialLikes,
     profile,
+    seenPosts,
     idf,
   };
 };
 
 const scorePost = (post, ctx) => {
+  // Weights come from the GRE configuration (engine/config.js).
+  const W = GRE_CONFIG.weights;
   const { vector, norm } = buildPostVector(post, ctx.idf);
-  const keywordScore = cosineWithVector(ctx.keywords, vector, norm) * 80;
+  const keywordScore = cosineWithVector(ctx.keywords, vector, norm) * W.topic;
 
   const posterId = getPosterId(post);
   const authorScore = posterId ? ctx.authorWeights.get(posterId) || 0 : 0;
-  const followedBoost = posterId && ctx.following.has(posterId) ? 8 : 0;
-  const socialLikeScore = Math.min(25, ctx.socialLikes.get(post.id) || 0);
+  const followedBoost = posterId && ctx.following.has(posterId) ? W.social : 0;
+  const socialLikeScore =
+    Math.min(25, ctx.socialLikes.get(post.id) || 0) * W.socialLikes;
 
   const likeCount = post.likeCount || 0;
   const commentCount = post.commentCount || 0;
   const viewCount = post.viewCount || 0;
   const engagement =
-    Math.min(likeCount, 50) * 0.5 +
-    Math.min(commentCount, 50) * 0.5 +
-    Math.min(viewCount, 300) * 0.05;
+    (Math.min(likeCount, 50) * 0.5 +
+      Math.min(commentCount, 50) * 0.5 +
+      Math.min(viewCount, 300) * 0.05) *
+    W.engagement;
 
-  const ageDays = Math.max(0, (Date.now() - (post.createdAt || 0)) / 86400000);
-  const recency = Math.max(0, 12 - ageDays);
+  const ageMs = Math.max(0, Date.now() - (post.createdAt || 0));
+  const ageDays = ageMs / 86400000;
+  const ageHours = Math.max(1, ageMs / 3600000);
 
-  const ownPenalty = posterId === ctx.userId ? 1000 : 0;
+  // TikTok-style freshness: strong exponential decay, plus an engagement
+  // velocity so fast-rising posts beat old-but-popular ones.
+  const recency = W.freshness * Math.exp(-ageDays / 3);
+  const velocity =
+    Math.min(
+      18,
+      (likeCount * 2 + commentCount * 3 + viewCount * 0.2) /
+        Math.pow(ageHours, 0.8)
+    ) * W.velocity;
+
+  // Your own posts must stay visible after a reload (they used to be
+  // buried at the bottom of the feed by a huge penalty). A fresh post gets
+  // a boost that fades with age.
+  const ownBoost =
+    posterId === ctx.userId ? Math.max(0, W.own - ageDays * 30) : 0;
+  const seenPenalty =
+    post.id && ctx.seenPosts && ctx.seenPosts.has(post.id)
+      ? Math.abs(W.seen)
+      : 0;
 
   return (
     keywordScore +
@@ -394,8 +475,10 @@ const scorePost = (post, ctx) => {
     followedBoost +
     socialLikeScore +
     engagement +
-    recency -
-    ownPenalty
+    recency +
+    velocity +
+    ownBoost -
+    seenPenalty
   );
 };
 
@@ -426,13 +509,38 @@ export const rankPostsForUser = async (posts, userId, allPosts) => {
   }
 
   const ctx = await getContext(userId, allPosts || list);
-  return [...list]
+  const scored = [...list]
     .map((post) => ({ post, score: scorePost(post, ctx) }))
     .sort(
       (a, b) =>
         b.score - a.score || (b.post.createdAt || 0) - (a.post.createdAt || 0)
-    )
-    .map((entry) => entry.post);
+    );
+
+  // Author diversity: avoid a run of posts from the same account so the
+  // feed keeps mixing creators (TikTok-style variety).
+  const authorCounts = new Map();
+  const result = [];
+  const remaining = [...scored];
+  while (remaining.length) {
+    const window = Math.min(remaining.length, 12);
+    let bestIndex = 0;
+    let bestAdjusted = -Infinity;
+    for (let i = 0; i < window; i++) {
+      const entry = remaining[i];
+      const author = getPosterId(entry.post) || "anon";
+      const repeats = authorCounts.get(author) || 0;
+      const adjusted = entry.score - repeats * 15;
+      if (adjusted > bestAdjusted) {
+        bestAdjusted = adjusted;
+        bestIndex = i;
+      }
+    }
+    const [chosen] = remaining.splice(bestIndex, 1);
+    const author = getPosterId(chosen.post) || "anon";
+    authorCounts.set(author, (authorCounts.get(author) || 0) + 1);
+    result.push(chosen.post);
+  }
+  return result;
 };
 
 const getPosterStats = (allPosts) => {
@@ -501,7 +609,9 @@ const getSecondDegreeFollows = async (followingIds) => {
     followingIds.map(async (followId) => {
       const snap = await get(ref(db, `${P}/follows/${followId}`));
       if (snap.exists()) {
-        snap.forEach((child) => secondDegree.add(child.key));
+        snap.forEach((child) => {
+          secondDegree.add(child.key);
+        });
       }
     })
   );
@@ -591,7 +701,6 @@ export const rankUsersForUser = async (candidates, userId, allPosts) => {
         const vectorEntry = buildVector(
           [
             { text: profile.bio },
-            { text: profile.interests, title: true },
             { text: profile.pseudo || profile.wouaffId, title: true },
           ],
           ctx.idf
@@ -600,7 +709,15 @@ export const rankUsersForUser = async (candidates, userId, allPosts) => {
         boost +=
           cosineWithVector(ctx.keywords, vectorEntry.vector, vectorEntry.norm) *
             60;
-        if (isRecentlyActive(profile)) boost += 3;
+        if (isRecentlyActive(profile)) {
+          boost += 6;
+        } else if (
+          profile.lastSeen &&
+          Date.now() - profile.lastSeen > 30 * 86400000
+        ) {
+          // Stale accounts are less worth suggesting.
+          boost -= 5;
+        }
       }
 
       const overlapsSeed = (uid) =>

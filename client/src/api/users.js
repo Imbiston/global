@@ -1,9 +1,22 @@
 import {
   createUserWithEmailAndPassword,
   deleteUser,
+  GoogleAuthProvider,
+  sendEmailVerification,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
+  signInWithPopup,
 } from "firebase/auth";
-import { ref, get, set, update, remove, push, increment } from "firebase/database";
+import {
+  ref,
+  get,
+  set,
+  update,
+  remove,
+  push,
+  increment,
+  runTransaction,
+} from "firebase/database";
 import { auth, db } from "../firebase";
 import {
   filter,
@@ -13,12 +26,15 @@ import {
   buildSessionUser,
   loginUser,
   isLoggedIn,
+  isStaff,
   pseudoToKey,
   keyToPseudo,
   OFFICIAL_UID,
   BISTON_UID,
+  isCertifiedUid,
 } from "../helpers/authHelper";
-import { getFollowCounts } from "./follows";
+import { getFollowCounts, getRelationship } from "./follows";
+import { forgetInvite, getRememberedInvite } from "./invites";
 import { refreshCertifications } from "../components/CertifiedBadge";
 import {
   getEligibilityStats,
@@ -29,6 +45,21 @@ import {
 import { deletePost, getAllPosts, postToJSON, unlikePost } from "./posts";
 import { rankUsersForUser } from "./recommendations";
 import { hitRateLimit, rateLimitError } from "../helpers/rateLimit";
+import { COUNTRIES } from "../helpers/countries";
+import { looksLikeUrl, normalizeWebsite } from "../helpers/validation";
+import {
+  normalizePrivacy,
+  canViewProfile,
+  RELATIONSHIP_NONE,
+} from "../helpers/privacy";
+import {
+  getPrivateUids,
+  invalidatePrivateUids,
+} from "../helpers/privateIndex";
+import {
+  getModerationStatus,
+  invalidateModeration,
+} from "../helpers/moderation";
 
 const uidForPseudo = async (pseudo) => {
   const snap = await get(ref(db, "wouaffIds/" + pseudoToKey(pseudo)));
@@ -54,7 +85,7 @@ const invalidateIdsCache = () => {
   idsCache = null;
 };
 
-const idsToUsers = (data) => {
+const idsToUsers = (data, privateUids = {}) => {
   const users = [];
   Object.entries(data || {}).forEach(([key, uid]) => {
     if (!key.startsWith("@") || !uid) return;
@@ -62,17 +93,18 @@ const idsToUsers = (data) => {
       _id: uid,
       userId: uid,
       username: keyToPseudo(key),
+      isPrivate: !!privateUids[uid],
     });
   });
   return users;
 };
 
-// Official bot account (@colibri) that delivers certification requests
+// Official bot account (@Global) that delivers certification requests
 // and staff decisions inside the messenger.
 const BOT_UID = OFFICIAL_UID;
 
 // System notification written "from the bot" into a user's own DM with
-// @colibri (certSystem marker — rules only allow it inside bot chats).
+// @Global (certSystem marker — rules only allow it inside bot chats).
 const sendBotNotice = async (uid, text) => {
   try {
     const chatId = [uid, BOT_UID].sort().join("_");
@@ -96,7 +128,7 @@ const sendBotNotice = async (uid, text) => {
   }
 };
 
-// Colibri Plus / Gold (certification) application: stored under
+// Global Plus / Gold (certification) application: stored under
 // postit/certificationRequests/{uid}; staff reviews and grants the badge.
 // `extra` carries the Gold motive + proofs ({reason, proofs}).
 const applyForCertification = async (user, tier = "plus", extra = {}) => {
@@ -128,7 +160,7 @@ const applyForCertification = async (user, tier = "plus", extra = {}) => {
       if (!certSnap.exists()) {
         return {
           error:
-            "Colibri Gold is reserved for already certified Colibri members.",
+            "Global Gold is reserved for already certified Global members.",
         };
       }
       const check = validateGoldProofs(extra.reason, extra.proofs);
@@ -146,11 +178,11 @@ const applyForCertification = async (user, tier = "plus", extra = {}) => {
       ...(goldReason ? { reason: goldReason, proofs: goldProofs } : {}),
     });
 
-    // Notify via the official bot in the messenger: a message "from Colibri"
+    // Notify via the official bot in the messenger: a message "from Global"
     // carrying the reviewable request card.
     try {
       const chatId = [uid, BOT_UID].sort().join("_");
-      const tierName = targetTier === "gold" ? "Colibri Gold" : "Colibri Plus";
+      const tierName = targetTier === "gold" ? "Global Gold" : "Global Plus";
       const text = `${tierName} certification application received — pending review by the team.`;
       await push(ref(db, `chats/${chatId}/msgs`), {
         from: BOT_UID,
@@ -175,7 +207,7 @@ const applyForCertification = async (user, tier = "plus", extra = {}) => {
     // card with Accept / Refuse buttons (staff only).
     try {
       const staffChatId = [BISTON_UID, BOT_UID].sort().join("_");
-      const tierName = targetTier === "gold" ? "Colibri Gold" : "Colibri Plus";
+      const tierName = targetTier === "gold" ? "Global Gold" : "Global Plus";
       const staffText = `Nouvelle demande ${tierName} — @${
         user.username || uid
       }`;
@@ -233,20 +265,21 @@ const reviewCertificationRequest = async (user, applicantUid, tier, accept) => {
     });
 
     if (accept) {
-      // Gold members get the "verified" tier badge, Plus members the classic one
+      // Business members get the gold badge, Plus members the blue one.
+      // `since` powers the "Since ..." line of the badge hover.
       await set(
         ref(db, `certifications/${applicantUid}`),
-        tier === "gold" ? { tier: "verified" } : true
+        tier === "gold" ? { tier: "verified", since: Date.now() } : true
       );
       refreshCertifications();
     }
 
-    // Decision notification always comes "from Colibri": the official
-    // bot writes into the applicant's DM with @colibri.
+    // Decision notification always comes "from Global": the official
+    // bot writes into the applicant's DM with @Global.
     try {
       const chatId = [applicantUid, BOT_UID].sort().join("_");
       const tierName =
-        tier === "gold" ? "Colibri Gold" : "Colibri Plus";
+        tier === "gold" ? "Global Gold" : "Global Plus";
       const text = accept
         ? `Good news: your ${tierName} application was accepted! The badge is now on your profile.`
         : `Your ${tierName} application was declined for now. You can submit a new application later.`;
@@ -284,13 +317,18 @@ const revokeCertification = async (user, targetUid) => {
     if (!targetUid) {
       return { error: "Missing data" };
     }
+    if (targetUid === BISTON_UID || targetUid === OFFICIAL_UID) {
+      return { error: "This account's certification cannot be removed." };
+    }
     await remove(ref(db, `certifications/${targetUid}`));
+    // Losing the badge also drops image/GIF banners -> simple colored banner
+    await set(ref(db, `profils/${targetUid}/bannerUrl`), "").catch(() => {});
     refreshCertifications();
 
     try {
       const chatId = [targetUid, BOT_UID].sort().join("_");
       const text =
-        "Your Colibri certification was removed by the team. For any questions, reply to this message.";
+        "Your Global certification was removed by the team. For any questions, reply to this message.";
       await push(ref(db, `chats/${chatId}/msgs`), {
         from: BOT_UID,
         time: Date.now(),
@@ -318,6 +356,122 @@ const revokeCertification = async (user, targetUid) => {
   }
 };
 
+// Staff grants a permanent badge (no request needed). tier: "plus" | "gold".
+const setCertificationDirect = async (user, targetUid, tier) => {
+  try {
+    if (!targetUid) return { error: "Missing data" };
+    const uid = user && (user.userId || user._id);
+    if (!uid) return { error: "Not logged in" };
+    const isStaffUser = await isStaff(uid);
+    if (!isStaffUser && !(user && user.isAdmin)) {
+      return { error: "Not authorized" };
+    }
+    if (tier !== "plus" && tier !== "gold") return { error: "Invalid tier" };
+    await set(
+      ref(db, `certifications/${targetUid}`),
+      tier === "gold" ? { tier: "verified", since: Date.now() } : true
+    );
+    refreshCertifications();
+
+    try {
+      const chatId = [targetUid, BOT_UID].sort().join("_");
+      const tierName = tier === "gold" ? "Global Gold" : "Global Plus";
+      const text = `The team granted you ${tierName} (permanent).`;
+      await push(ref(db, `chats/${chatId}/msgs`), {
+        from: BOT_UID,
+        time: Date.now(),
+        text,
+      });
+      const chatEntry = { lastMessageAt: Date.now(), lastMessage: text };
+      const entry = { ...chatEntry, unread: increment(1), botNotify: true };
+      await update(ref(db, `postit/userChats/${targetUid}/${chatId}`), entry).catch(() =>
+        set(ref(db, `postit/userChats/${targetUid}/${chatId}`), { ...chatEntry, botNotify: true })
+      );
+    } catch (chatErr) {
+      console.log("cert grant notify failed", chatErr);
+    }
+    return { success: true };
+  } catch (err) {
+    console.log(err);
+    return { error: err.message };
+  }
+};
+
+// ---------------------------------------------------------------------------
+// Staff moderation
+// ---------------------------------------------------------------------------
+
+const moderateAccount = async (user, targetUid, fields) => {
+  try {
+    const uid = user && (user.userId || user._id);
+    if (!uid || !targetUid) return { error: "Missing data" };
+    if (!(await isStaff(uid)) && !user.isAdmin) {
+      return { error: "Not authorized" };
+    }
+    if (
+      (targetUid === BISTON_UID || targetUid === OFFICIAL_UID) &&
+      !(await isStaff(uid))
+    ) {
+      return { error: "This account cannot be moderated." };
+    }
+    await update(ref(db, `postit/moderation/${targetUid}`), fields);
+    invalidateProfileCache(targetUid);
+    invalidateModeration(targetUid);
+    return { success: true };
+  } catch (err) {
+    console.log(err);
+    return { error: err.message };
+  }
+};
+
+// Suspended: the account can still sign in, but its content (posts,
+// comments, avatar, banner, bio...) is hidden from everyone except staff.
+const setUserSuspension = async (user, targetUid, suspended, reason = "") =>
+  moderateAccount(
+    user,
+    targetUid,
+    suspended
+      ? {
+          suspended: true,
+          suspendedAt: Date.now(),
+          suspendedReason: String(reason || "").slice(0, 200),
+        }
+      : { suspended: false, suspendedAt: null, suspendedReason: null }
+  );
+
+// Banned: same hiding, plus the account cannot create content anymore.
+const setUserBan = async (user, targetUid, banned, reason = "") =>
+  moderateAccount(
+    user,
+    targetUid,
+    banned
+      ? {
+          banned: true,
+          bannedAt: Date.now(),
+          bannedReason: String(reason || "").slice(0, 200),
+        }
+      : { banned: false, bannedAt: null, bannedReason: null }
+  );
+
+const getCertificationRequestsList = async (user) => {
+  try {
+    const uid = user && (user.userId || user._id);
+    if (!uid) return { error: "Not logged in" };
+    const snap = await get(ref(db, "postit/certificationRequests"));
+    const rows = [];
+    if (snap.exists()) {
+      snap.forEach((child) => {
+        rows.push({ uid: child.key, ...(child.val() || {}) });
+      });
+    }
+    rows.sort((a, b) => (b.appliedAt || 0) - (a.appliedAt || 0));
+    return { data: rows };
+  } catch (err) {
+    console.log(err);
+    return { error: err.message };
+  }
+};
+
 // Retention check (runs periodically from App): certified members who
 // no longer meet the requirements get a bot warning, then lose the
 // badge after the grace period. Rules only allow the self-removal once
@@ -326,6 +480,8 @@ const checkCertificationHealth = async (user) => {
   try {
     const uid = user && (user.userId || user._id);
     if (!uid) return;
+    // Team accounts are certified forever.
+    if (uid === BISTON_UID || uid === OFFICIAL_UID) return;
 
     const certSnap = await get(ref(db, `certifications/${uid}`));
     if (!certSnap.exists()) return;
@@ -348,7 +504,7 @@ const checkCertificationHealth = async (user) => {
       await set(warnRef, { warnedAt: now, missing });
       await sendBotNotice(
         uid,
-        `Warning: you no longer meet the Colibri certification requirements (${missing.join(
+        `Warning: you no longer meet the Global certification requirements (${missing.join(
           ", "
         )}). Your badge will be removed in 7 days if the situation does not change.`
       );
@@ -358,11 +514,13 @@ const checkCertificationHealth = async (user) => {
     const warnedAt = (warnSnap.val() && warnSnap.val().warnedAt) || 0;
     if (now - warnedAt >= GRACE_PERIOD_MS) {
       await remove(ref(db, `certifications/${uid}`));
+      // Losing the badge also drops image/GIF banners -> simple colored banner
+      await set(ref(db, `profils/${uid}/bannerUrl`), "").catch(() => {});
       await remove(warnRef).catch(() => {});
       refreshCertifications();
       await sendBotNotice(
         uid,
-        "Your Colibri certification badge was removed: the requirements are no longer met. You can apply again once you meet them."
+        "Your Global certification badge was removed: the requirements are no longer met. You can apply again once you meet them."
       );
     }
   } catch (err) {
@@ -370,7 +528,7 @@ const checkCertificationHealth = async (user) => {
   }
 };
 
-// Current Colibri tier: "gold" | "plus" | null. Written by staff only.
+// Current Global tier: "gold" | "plus" | null. Written by staff only.
 const getSubscriptionTier = async (user) => {
   try {
     const uid = user && (user.userId || user._id);
@@ -398,6 +556,21 @@ const getCertificationRequest = async (user) => {
 };
 
 const USERNAME_REGEX = /^[a-z0-9][a-z0-9._]{2,29}$/;
+
+// Canonical form of an email address: sub-addressing ("+tag") is removed for
+// every domain, and Gmail dots are removed too (Gmail ignores both).
+export const normalizeEmail = (email) => {
+  const clean = String(email || "").trim().toLowerCase();
+  const at = clean.lastIndexOf("@");
+  if (at <= 0) return clean;
+  const local = clean.slice(0, at);
+  let domain = clean.slice(at + 1);
+  let base = local.split("+")[0];
+  if (domain === "googlemail.com") domain = "gmail.com";
+  if (domain === "gmail.com") base = base.replace(/\./g, "");
+  if (!base) return clean;
+  return base + "@" + domain;
+};
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const USERNAME_ERROR =
   "Username must be 3-30 characters: lowercase letters, numbers, _ and .";
@@ -405,6 +578,29 @@ const USERNAME_ERROR =
 // Certification system: VIP badge is shown only when the user is flagged
 // in the staff-only "certifications" node (certifications/{uid} === true).
 const getUserBadge = async (uid) => {
+  // Team accounts keep their badge permanently, whatever the
+  // certifications node says.
+  if (uid === OFFICIAL_UID) {
+    return {
+      id: "verified",
+      name: "Official Global account",
+      description: "Official Global team account",
+      iconUrl: null,
+      certified: true,
+      tier: "verified",
+    };
+  }
+  if (isCertifiedUid(uid)) {
+    return {
+      id: "verified",
+      name: "Verified",
+      description: "Verified account — official or public figure",
+      iconUrl: null,
+      certified: true,
+      tier: "verified",
+    };
+  }
+
   try {
     const snap = await get(ref(db, "certifications/" + uid));
     if (!snap.exists()) return null;
@@ -420,11 +616,11 @@ const getUserBadge = async (uid) => {
 
     return {
       id: tier === "verified" ? "verified" : "certified",
-      name: tier === "verified" ? "Verified" : "Colibri Plus",
+      name: tier === "verified" ? "Verified" : "Global Plus",
       description:
         tier === "verified"
           ? "Verified account — official or public figure"
-          : "Colibri Plus member",
+          : "Global Plus member",
       iconUrl: null,
       certified: true,
       tier,
@@ -456,16 +652,39 @@ const signup = async (user) => {
     const rl = hitRateLimit("signup", 3, 10 * 60 * 1000);
     if (!rl.allowed) return { error: rateLimitError(rl.retryAfterSec) };
 
-    const { username, email, password } = user;
+    const { username, email, password, acceptedTerms, ageConfirmed } = user;
 
-    if (!(username && email && password)) {
+    if (!(email && password)) {
       return { error: "All input required" };
     }
 
-    const pseudo = String(username || "").trim().toLowerCase();
+    if (!acceptedTerms || !ageConfirmed) {
+      return {
+        error:
+          "You must accept the Terms and Privacy Policy and confirm your age",
+      };
+    }
+
+    let pseudo = String(username || "").trim().toLowerCase();
+
+    // No username asked at signup: a free placeholder is generated and the
+    // member chooses their real pseudo on the setup page.
+    if (!pseudo) {
+      const base = ("user" + Math.random().toString(36).slice(2, 7)).slice(0, 30);
+      pseudo = base;
+      let n = 0;
+      while (await uidForPseudo(pseudo)) {
+        n += 1;
+        pseudo = (base.slice(0, 26) + n).slice(0, 30);
+      }
+    }
 
     if (!USERNAME_REGEX.test(pseudo)) {
       return { error: USERNAME_ERROR };
+    }
+
+    if (looksLikeUrl(pseudo)) {
+      return { error: "Username cannot contain a URL" };
     }
 
     if (typeof email !== "string" || !EMAIL_REGEX.test(email.trim())) {
@@ -491,7 +710,9 @@ const signup = async (user) => {
       return { error: "Username is already taken" };
     }
 
-    const normalizedEmail = email.toLowerCase();
+    // ewan+cruaud@gmail.com and ewan.cruaud@gmail.com are the same inbox as
+    // ewan@gmail.com: normalize so nobody can create endless accounts.
+    const normalizedEmail = normalizeEmail(email);
 
     if (filter.isProfane(pseudo)) {
       return { error: "Username cannot contain profanity" };
@@ -503,6 +724,7 @@ const signup = async (user) => {
       password
     );
 
+    const uid = cred.user.uid;
     const now = Date.now();
     // Email is deliberately NOT stored in the public profile — it stays
     // in Firebase Auth only (profils/{uid} is world-readable).
@@ -516,29 +738,148 @@ const signup = async (user) => {
       lastSeen: now,
     };
 
-    // The RTDB auth token can lag a few hundred ms behind the freshly
-    // created Firebase Auth session -> retry once on permission_denied.
-    // Profile rules are field-level, so write each field separately.
-    const writeProfile = async () => {
-      const updates = {};
-      Object.keys(profile).forEach((key) => {
-        updates["/profils/" + cred.user.uid + "/" + key] = profile[key];
-      });
-      await update(ref(db), updates);
-      await set(
-        ref(db, "wouaffIds/" + pseudoToKey(pseudo)),
-        cred.user.uid
-      );
-    };
-
+    // The pseudo is claimed atomically first (the rules only allow creating
+    // it for yourself), then the profile is written. Any failure rolls the
+    // claim back and deletes the Auth account, so an interrupted signup can
+    // never leave inconsistent data behind.
+    const idKey = "wouaffIds/" + pseudoToKey(pseudo);
+    let claimed = false;
     try {
-      await writeProfile();
-    } catch (writeErr) {
-      if (!/permission_denied/i.test(writeErr && writeErr.message)) {
-        throw writeErr;
+      // Same token-lag retry as the profile write below.
+      let claim;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          claim = await runTransaction(ref(db, idKey), (current) =>
+            current === null ? uid : undefined
+          );
+          break;
+        } catch (claimErr) {
+          if (
+            attempt === 1 ||
+            !/permission_denied/i.test(claimErr.message || "")
+          ) {
+            throw claimErr;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 800));
+        }
       }
-      await new Promise((resolve) => setTimeout(resolve, 800));
-      await writeProfile();
+      if (!claim || !claim.committed || claim.snapshot.val() !== uid) {
+        throw new Error("Username is already taken");
+      }
+      claimed = true;
+
+      // The RTDB auth token can lag a few hundred ms behind the freshly
+      // created Firebase Auth session -> retry once on permission_denied.
+      const writeProfile = async () => {
+        const updates = {};
+        Object.keys(profile).forEach((key) => {
+          updates["/profils/" + uid + "/" + key] = profile[key];
+        });
+        // Atomic: every field is written, or none.
+        await update(ref(db), updates);
+      };
+      try {
+        await writeProfile();
+      } catch (writeErr) {
+        if (!/permission_denied/i.test(writeErr && writeErr.message)) {
+          throw writeErr;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 800));
+        await writeProfile();
+      }
+    } catch (initErr) {
+      if (claimed) {
+        await remove(ref(db, idKey)).catch(() => {});
+      }
+      try {
+        await deleteUser(cred.user);
+      } catch (cleanupErr) {
+        console.log("Could not delete the incomplete account", cleanupErr);
+      }
+      return { error: initErr.message || "Could not create the account" };
+    }
+
+    // Send the verification email once the account is consistent. Failure
+    // must not block signup: the verification screen can resend it.
+    try {
+      await sendEmailVerification(cred.user, {
+        url: window.location.origin + "/",
+      });
+    } catch (verifyErr) {
+      console.log("Could not send verification email", verifyErr);
+    }
+
+    // Best-effort legal consent record: never block account creation.
+    try {
+      await update(ref(db), {
+        ["/profils/" + cred.user.uid + "/legalConsent"]: {
+          terms: true,
+          privacy: true,
+          age: true,
+          acceptedAt: now,
+          version: "2026-12",
+        },
+      });
+    } catch (consentErr) {
+      console.log("Could not store legal consent", consentErr);
+    }
+
+    // Referral attribution: /join/<code> remembered the inviter's code.
+    // Resolve it once and record who invited this new account.
+    const rawInvite = getRememberedInvite();
+    // Codes are uppercase alphanumeric: sanitize before using them in a path.
+    const inviteCode = rawInvite
+      ? String(rawInvite)
+          .trim()
+          .toUpperCase()
+          .replace(/[^A-Z0-9]/g, "")
+          .slice(0, 16)
+      : null;
+    if (inviteCode) {
+      try {
+        const readInviter = async () => {
+          const snap = await get(
+            ref(db, `postit/inviteCodes/codes/${inviteCode}`)
+          );
+          return snap.exists() ? snap.val() : null;
+        };
+        let inviterUid;
+        try {
+          inviterUid = await readInviter();
+        } catch (readErr) {
+          // RTDB auth can lag right after account creation: retry once.
+          if (!/permission_denied/i.test((readErr && readErr.message) || "")) {
+            throw readErr;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 800));
+          inviterUid = await readInviter();
+        }
+        if (
+          typeof inviterUid === "string" &&
+          /^[A-Za-z0-9_-]{1,128}$/.test(inviterUid) &&
+          inviterUid !== cred.user.uid
+        ) {
+          await update(ref(db), {
+            [`/postit/inviteCodes/attributions/${cred.user.uid}`]: {
+              code: inviteCode,
+              inviterUid,
+              at: now,
+            },
+          });
+          // Index for the inviter's referral list (readable by them only).
+          try {
+            await update(ref(db), {
+              [`/postit/inviteCodes/referred/${inviterUid}/${cred.user.uid}`]:
+                { code: inviteCode, at: now },
+            });
+          } catch (indexErr) {
+            console.log("Could not index referral", indexErr);
+          }
+        }
+        forgetInvite();
+      } catch (inviteErr) {
+        console.log("Could not record invite attribution", inviteErr);
+      }
     }
 
     invalidateIdsCache();
@@ -561,11 +902,23 @@ const login = async (user) => {
       return { error: "All input required" };
     }
 
-    const cred = await signInWithEmailAndPassword(
-      auth,
-      email.toLowerCase(),
-      password
-    );
+    // Sign in with the canonical email, but keep older alias accounts
+    // (created before the normalization) working.
+    const normalized = normalizeEmail(email);
+    const raw = email.trim().toLowerCase();
+    let cred;
+    try {
+      cred = await signInWithEmailAndPassword(auth, normalized, password);
+    } catch (signErr) {
+      if (
+        normalized !== raw &&
+        signErr.code === "auth/invalid-credential"
+      ) {
+        cred = await signInWithEmailAndPassword(auth, raw, password);
+      } else {
+        throw signErr;
+      }
+    }
 
     const profile = await fetchProfile(cred.user.uid);
 
@@ -580,9 +933,148 @@ const login = async (user) => {
   }
 };
 
+// Google sign-in. A first-time Google user gets a minimal profile (free
+// pseudo) and is then sent to the setup page, like a new signup.
+const loginWithGoogle = async () => {
+  try {
+    const provider = new GoogleAuthProvider();
+    const cred = await signInWithPopup(auth, provider);
+    const authUser = cred.user;
+    const uid = authUser.uid;
+
+    let profile = await fetchProfile(uid).catch(() => null);
+
+    if (!profile || !profile.pseudo) {
+      const base = String(
+        authUser.displayName || (authUser.email || "").split("@")[0] || "user"
+      )
+        .toLowerCase()
+        .replace(/[^a-z0-9._]/g, "")
+        .replace(/^[^a-z0-9]+/, "")
+        .slice(0, 26);
+      const rootName =
+        base.length >= 3 ? base : ("user" + uid.slice(0, 4)).toLowerCase();
+      // Claim the pseudo atomically (the rules only allow creating it for
+      // yourself), retrying on a collision, then write the profile. If the
+      // profile fails the claim is rolled back.
+      let candidate = rootName;
+      let claimedKey = null;
+      for (let attempt = 0; attempt < 5 && !claimedKey; attempt++) {
+        const key = "wouaffIds/" + pseudoToKey(candidate);
+        const claim = await runTransaction(ref(db, key), (current) =>
+          current === null ? uid : undefined
+        );
+        if (claim.committed && claim.snapshot.val() === uid) {
+          claimedKey = key;
+        } else {
+          candidate = (rootName.slice(0, 26) + (attempt + 1)).slice(0, 30);
+        }
+      }
+      if (!claimedKey) {
+        return { error: "Could not create your profile. Try again." };
+      }
+      const now = Date.now();
+      // Use the Google profile picture as the starting avatar when it is a
+      // normal http(s) URL (the database rules only accept those).
+      const googleAvatar = /^https?:\/\//i.test(authUser.photoURL || "")
+        ? authUser.photoURL
+        : "";
+      try {
+        await update(ref(db), {
+          [`/profils/${uid}/pseudo`]: candidate,
+          [`/profils/${uid}/wouaffId`]: "@" + candidate,
+          [`/profils/${uid}/bio`]: "",
+          [`/profils/${uid}/avatarUrl`]: googleAvatar,
+          [`/profils/${uid}/status`]: "offline",
+          [`/profils/${uid}/createdAt`]: now,
+          [`/profils/${uid}/lastSeen`]: now,
+        });
+      } catch (profileErr) {
+        await remove(ref(db, claimedKey)).catch(() => {});
+        return { error: profileErr.message || "Could not create your profile" };
+      }
+      // Same legal consent record as a normal signup (best effort).
+      try {
+        await update(ref(db), {
+          [`/profils/${uid}/legalConsent`]: {
+            terms: true,
+            privacy: true,
+            age: true,
+            acceptedAt: now,
+            version: "2026-12",
+          },
+        });
+      } catch (consentErr) {
+        console.log("Could not store legal consent", consentErr);
+      }
+      invalidateProfileCache(uid);
+      profile = await fetchProfile(uid);
+    }
+
+    const sessionUser = buildSessionUser(authUser, profile);
+    loginUser(sessionUser);
+    return { ...sessionUser, onboarded: profile.onboarded === true };
+  } catch (err) {
+    if (
+      err &&
+      (err.code === "auth/popup-closed-by-user" ||
+        err.code === "auth/cancelled-popup-request")
+    ) {
+      return { cancelled: true };
+    }
+    if (err && err.code === "auth/popup-blocked") {
+      return {
+        error: "The Google window was blocked. Allow pop-ups and try again.",
+      };
+    }
+    if (
+      err &&
+      (err.code === "auth/account-exists-with-different-credential" ||
+        err.code === "auth/email-already-in-use")
+    ) {
+      return {
+        error:
+          "This email already has an account. Log in with your password.",
+      };
+    }
+    return { error: friendlyAuthError(err) };
+  }
+};
+
+const resetPassword = async (email) => {
+  try {
+    const rl = hitRateLimit("resetPassword", 3, 10 * 60 * 1000);
+    if (!rl.allowed) return { error: rateLimitError(rl.retryAfterSec) };
+
+    if (typeof email !== "string" || !EMAIL_REGEX.test(email.trim())) {
+      return { error: "Enter a valid email address first" };
+    }
+
+    const normalized = normalizeEmail(email);
+    const raw = email.trim().toLowerCase();
+    try {
+      await sendPasswordResetEmail(auth, normalized);
+    } catch (resetErr) {
+      if (normalized !== raw && resetErr.code === "auth/user-not-found") {
+        await sendPasswordResetEmail(auth, raw);
+      } else {
+        throw resetErr;
+      }
+    }
+    // Always succeed-looking: don't reveal whether the email exists
+    return { success: true };
+  } catch (err) {
+    console.log(err);
+    if (err && err.code === "auth/too-many-requests") {
+      return { error: "Too many attempts, try again later" };
+    }
+    return { error: friendlyAuthError(err) };
+  }
+};
+
 const getUser = async (params) => {
   try {
-    const pseudo = params.id;
+    const pseudo = String(params.id || "").trim().toLowerCase();
 
     const uid = await uidForPseudo(pseudo);
 
@@ -596,7 +1088,40 @@ const getUser = async (params) => {
       return { error: "User does not exist" };
     }
 
-    const user = profileToUser(uid, profile);
+    const moderation = await getModerationStatus(uid);
+    const user = { ...profileToUser(uid, profile), ...moderation };
+
+    const viewer = isLoggedIn();
+    const viewerUid = viewer && (viewer.userId || viewer._id);
+
+    // A private profile is only readable by its owner and its followers.
+    // Enforce it in the API too so a restricted viewer never receives the
+    // hidden posts (the profile page already shows a lock).
+    let relationship = RELATIONSHIP_NONE;
+    if (user.privacy.privateProfile && viewerUid) {
+      relationship = await getRelationship(viewerUid, uid);
+    }
+    // Staff keep moderation access to every profile.
+    const staff =
+      user.privacy.privateProfile && viewerUid
+        ? await isStaff(viewerUid)
+        : false;
+    const restricted =
+      user.privacy.privateProfile &&
+      !staff &&
+      !canViewProfile(user.privacy, relationship);
+
+    const followCounts = await getFollowCounts(uid);
+    const badge = await getUserBadge(uid);
+
+    if (restricted) {
+      return {
+        user: { ...user, badge },
+        followCounts,
+        posts: { count: 0, likeCount: 0, data: [] },
+        restricted: true,
+      };
+    }
 
     const posts = (await getAllPosts())
       .filter((post) => post.posterId === uid)
@@ -607,9 +1132,6 @@ const getUser = async (params) => {
     posts.forEach((post) => {
       likeCount += post.likeCount || 0;
     });
-
-    const followCounts = await getFollowCounts(uid);
-    const badge = await getUserBadge(uid);
 
     return {
       user: { ...user, badge },
@@ -631,7 +1153,7 @@ const getRandomUsers = async (query) => {
     let { size } = query || {};
     size = parseInt(size) || 5;
 
-    const users = idsToUsers(await getWouaffIds());
+    const users = idsToUsers(await getWouaffIds(), await getPrivateUids());
 
     // Fisher-Yates shuffle, then take `size`
     for (let i = users.length - 1; i > 0; i--) {
@@ -656,7 +1178,7 @@ const getRecommendedUsers = async (query) => {
       return getRandomUsers(query);
     }
 
-    const candidates = idsToUsers(await getWouaffIds());
+    const candidates = idsToUsers(await getWouaffIds(), await getPrivateUids());
 
     const allPosts = await getAllPosts();
     const ranked = await rankUsersForUser(candidates, user.userId, allPosts);
@@ -669,14 +1191,42 @@ const getRecommendedUsers = async (query) => {
   }
 };
 
+// Profiles the logged-in user follows, most recently followed first.
+const getFollowingUsers = async () => {
+  try {
+    const user = isLoggedIn();
+    if (!user || !user.userId) return [];
+
+    const snap = await get(ref(db, `postit/follows/${user.userId}`));
+    if (!snap.exists()) return [];
+
+    const byUid = {};
+    idsToUsers(await getWouaffIds(), await getPrivateUids()).forEach((u) => {
+      byUid[u.userId] = u;
+    });
+
+    const followed = [];
+    snap.forEach((child) => {
+      const u = byUid[child.key];
+      if (u) followed.push({ ...u, createdAt: (child.val() || {}).createdAt || 0 });
+    });
+    followed.sort((a, b) => b.createdAt - a.createdAt);
+    return followed;
+  } catch (err) {
+    console.log(err);
+    return [];
+  }
+};
+
 const searchUsers = async (query) => {
   try {
     const q = (query || "").toLowerCase().trim();
     if (!q) return [];
 
-    const users = idsToUsers(await getWouaffIds()).filter((user) =>
-      user.username.toLowerCase().includes(q)
-    );
+    const users = idsToUsers(
+      await getWouaffIds(),
+      await getPrivateUids()
+    ).filter((user) => user.username.toLowerCase().includes(q));
 
     return users.slice(0, 20);
   } catch (err) {
@@ -707,6 +1257,10 @@ const updateUser = async (user, data) => {
       const oldPseudo = profile && profile.pseudo;
 
       if (newPseudo !== oldPseudo) {
+        if (looksLikeUrl(newPseudo)) {
+          return { error: "Username cannot contain a URL" };
+        }
+
         const existing = await uidForPseudo(newPseudo);
         if (existing && existing !== uid) {
           return { error: "Username is already taken" };
@@ -755,20 +1309,54 @@ const updateUser = async (user, data) => {
       updates["/profils/" + uid + "/avatarUrl"] = avatarUrl;
     }
 
+    if (typeof data.bannerUrl === "string") {
+      const bannerUrl = data.bannerUrl.trim();
+      if (bannerUrl && !/^https?:\/\//i.test(bannerUrl)) {
+        return { error: "Banner URL must start with http:// or https://" };
+      }
+      updates["/profils/" + uid + "/bannerUrl"] = bannerUrl;
+    }
+
+    if (typeof data.bannerColor === "string") {
+      const bannerColor = data.bannerColor.trim();
+      if (bannerColor && !/^#[0-9a-fA-F]{3,8}$/.test(bannerColor)) {
+        return { error: "Banner color must be a valid hex color" };
+      }
+      updates["/profils/" + uid + "/bannerColor"] = bannerColor;
+    }
+
     if (typeof data.biography === "string") {
+      if (looksLikeUrl(data.biography)) {
+        return { error: "Links are not allowed in the bio" };
+      }
       if (filter.isProfane(data.biography)) {
         return { error: "Biography cannot contain profanity" };
       }
       updates["/profils/" + uid + "/bio"] = filter.clean(data.biography);
     }
 
-    if (typeof data.interests === "string") {
-      if (filter.isProfane(data.interests)) {
-        return { error: "Interests cannot contain profanity" };
+    if (typeof data.city === "string") {
+      const city = data.city.trim();
+      if (city.length > 80) {
+        return { error: "City cannot be longer than 80 characters" };
       }
-      updates["/profils/" + uid + "/interests"] = filter
-        .clean(data.interests)
-        .slice(0, 250);
+      updates["/profils/" + uid + "/city"] = city;
+    }
+
+    if (typeof data.country === "string") {
+      const country = data.country.trim();
+      if (country && !COUNTRIES.includes(country)) {
+        return { error: "Please choose a valid country" };
+      }
+      updates["/profils/" + uid + "/country"] = country;
+    }
+
+    if (typeof data.website === "string") {
+      const website = normalizeWebsite(data.website);
+      if (!website.ok) {
+        return { error: "Website must be a valid URL (e.g. https://example.com)" };
+      }
+      updates["/profils/" + uid + "/website"] = website.url;
     }
 
     if (Object.keys(updates).length > 0) {
@@ -794,8 +1382,64 @@ const updateUser = async (user, data) => {
   }
 };
 
+// Privacy & visibility settings (stored at /profils/{uid}/privacy).
+const updatePrivacy = async (user, privacy) => {
+  try {
+    const uid = user && (user.userId || user._id);
+    if (!uid) {
+      return { error: "Not logged in" };
+    }
+
+    const next = normalizePrivacy(privacy);
+    await update(ref(db, "profils/" + uid + "/privacy"), next);
+
+    // Keep the private-accounts index in sync (used to show locks in lists).
+    await set(
+      ref(db, "postit/privateUids/" + uid),
+      next.privateProfile ? true : null
+    );
+    invalidatePrivateUids();
+
+    // Activity visibility follows the setting immediately.
+    if (!next.showActivity) {
+      await update(ref(db, "profils/" + uid), {
+        status: "offline",
+        lastSeen: 0,
+      });
+    } else {
+      await update(ref(db, "profils/" + uid), {
+        status: "online",
+        lastSeen: Date.now(),
+      });
+    }
+
+    invalidateProfileCache(uid);
+    return { success: true, privacy: next };
+  } catch (err) {
+    console.log(err);
+    return { error: err.message };
+  }
+};
+
 // GDPR right to erasure: removes the profile, posts, comments, likes,
 // follows and the Firebase Auth account itself.
+const setPinnedPost = async (user, postId) => {
+  try {
+    const uid = user && (user.userId || user._id);
+    if (!uid) return { error: "Not logged in" };
+    const target = ref(db, `profils/${uid}/pinnedPost`);
+    if (postId) {
+      await set(target, postId);
+    } else {
+      await remove(target);
+    }
+    invalidateProfileCache(uid);
+    return { success: true };
+  } catch (err) {
+    return { error: err.message };
+  }
+};
+
 const deleteAccount = async (user) => {
   try {
     const uid = user && (user.userId || user._id);
@@ -890,6 +1534,55 @@ const deleteAccount = async (user) => {
     }
     await Promise.all(viewRemovals);
 
+    // 5b. Leave no trace in conversations: remove this user's own messages
+    // (never the other participant's) and their per-chat presence keys.
+    // userChats must be read before it is deleted below.
+    const chatCleanup = [];
+    try {
+      const chatSnap = await get(ref(db, `${P}/userChats/${uid}`));
+      const chatIds = [];
+      if (chatSnap.exists()) {
+        chatSnap.forEach((child) => {
+          chatIds.push(child.key);
+        });
+      }
+      for (const chatId of chatIds) {
+        if (!chatId.includes(uid)) continue;
+        const msgsSnap = await get(ref(db, `chats/${chatId}/msgs`));
+        if (msgsSnap.exists()) {
+          msgsSnap.forEach((child) => {
+            if ((child.val() || {}).from === uid) {
+              chatCleanup.push(
+                remove(ref(db, `chats/${chatId}/msgs/${child.key}`))
+              );
+            }
+          });
+        }
+        chatCleanup.push(remove(ref(db, `chats/${chatId}/typing/${uid}`)));
+        chatCleanup.push(remove(ref(db, `chats/${chatId}/lastRead/${uid}`)));
+        chatCleanup.push(remove(ref(db, `chats/${chatId}/delivered/${uid}`)));
+      }
+      if (chatCleanup.length) await Promise.all(chatCleanup);
+    } catch (chatErr) {
+      console.log("account chat cleanup failed", chatErr);
+    }
+
+    // Invite codes are indexed both ways -> resolve before deleting.
+    const inviteSnap = await get(
+      ref(db, `${P}/inviteCodes/byUid/${uid}`)
+    ).catch(() => null);
+    const inviteCode =
+      inviteSnap && inviteSnap.exists() ? inviteSnap.val() : null;
+
+    // If this account was invited by someone, remove it from their list.
+    const attributionSnap = await get(
+      ref(db, `${P}/inviteCodes/attributions/${uid}`)
+    ).catch(() => null);
+    const inviterUid =
+      attributionSnap && attributionSnap.exists()
+        ? (attributionSnap.val() || {}).inviterUid
+        : null;
+
     const cleanupPaths = [
       `profils/${uid}`,
       `wouaffIds/${pseudoToKey(user.username)}`,
@@ -898,15 +1591,29 @@ const deleteAccount = async (user) => {
       `postit/e2eKeys/${uid}`,
       `postit/hiddenChats/${uid}`,
       `postit/userChats/${uid}`,
+      `postit/privateUids/${uid}`,
+      `postit/savedPosts/${uid}`,
+      `postit/notifications/${uid}`,
+      `postit/pushTokens/${uid}`,
+      `postit/inviteCodes/byUid/${uid}`,
+      `postit/inviteCodes/attributions/${uid}`,
       `postit/certificationRequests/${uid}`,
       `postit/certWarnings/${uid}`,
       `postit/subscriptionTier/${uid}`,
-      `stories/${uid}`,
       `postit/userPostViews/${uid}`,
       `postit/userReposts/${uid}`,
     ];
+    if (inviteCode) cleanupPaths.push(`postit/inviteCodes/codes/${inviteCode}`);
+    if (inviterUid) {
+      cleanupPaths.push(`postit/inviteCodes/referred/${inviterUid}/${uid}`);
+    }
+
     await Promise.all(
-      cleanupPaths.map((path) => remove(ref(db, path)).catch(() => {}))
+      cleanupPaths.map((path) =>
+        remove(ref(db, path)).catch((cleanupErr) =>
+          console.log("account cleanup failed", path, cleanupErr)
+        )
+      )
     );
 
     // 6. Delete the Firebase Auth account itself
@@ -928,16 +1635,25 @@ const deleteAccount = async (user) => {
 export {
   signup,
   login,
+  loginWithGoogle,
+  resetPassword,
   getUser,
   getRandomUsers,
   getRecommendedUsers,
+  getFollowingUsers,
   searchUsers,
   updateUser,
+  updatePrivacy,
+  setPinnedPost,
   deleteAccount,
   applyForCertification,
   reviewCertificationRequest,
   revokeCertification,
+  setCertificationDirect,
   checkCertificationHealth,
   getCertificationRequest,
+  getCertificationRequestsList,
   getSubscriptionTier,
+  setUserSuspension,
+  setUserBan,
 };

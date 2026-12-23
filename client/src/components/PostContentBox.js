@@ -15,15 +15,23 @@ const PostContentBox = (props) => {
         <Box
           sx={{
             padding: theme.spacing(2),
-            width: "92%",
-            "&:hover": { backgroundColor: "grey.50", cursor: "pointer" },
+            width: "100%",
+            "&:hover": { backgroundColor: "action.hover", cursor: "pointer" },
           }}
-          onClick={() => navigate("/posts/" + post._id)}
+          onClick={(e) => {
+            // Never navigate when the click comes from a portal (image
+            // viewer, menus): those events bubble through React even though
+            // their DOM lives outside this card.
+            if (e.target && e.target.closest && e.target.closest('[role="dialog"]')) {
+              return;
+            }
+            navigate("/p/" + post._id);
+          }}
         >
           {props.children}
         </Box>
       ) : (
-        <Box sx={{ padding: theme.spacing(2), width: "90%" }}>
+        <Box sx={{ padding: theme.spacing(2), width: "100%" }}>
           {props.children}
         </Box>
       )}

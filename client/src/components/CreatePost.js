@@ -1,22 +1,24 @@
 import { Button } from "@mui/material";
 import React from "react";
 import { useNavigate } from "react-router-dom";
-import Add from "@mui/icons-material/Add";
+import { Plus as Add } from "@phosphor-icons/react";
+import { useI18n } from "../helpers/i18n";
 
 const CreatePost = () => {
+  const { t } = useI18n();
   const navigate = useNavigate();
   return (
     <Button
       variant="outlined"
       size="medium"
-      onClick={() => navigate("/posts/create")}
+      onClick={() => navigate("/create")}
       sx={{
         gap: "0.2rem",
         whiteSpace: "nowrap",
       }}
     >
-      <Add sx={{ flexShrink: 0 }} />
-      <span>New Post</span>
+      <Add size={20} style={{ flexShrink: 0 }} />
+      <span>{t("common.newPost")}</span>
     </Button>
   );
 };

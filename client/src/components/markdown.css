@@ -23,7 +23,7 @@
   border: 1px solid transparent;
   box-sizing: border-box;
   overflow: hidden;
-  color: rgba(0, 0, 0, 0.87);
+  color: inherit;
 }
 
 .md-preview p,
@@ -57,8 +57,8 @@
 .md-preview code {
   font-family: "Roboto Mono", monospace;
   font-size: 0.9em;
-  background-color: rgba(0, 0, 0, 0.06);
-  border-radius: 3px;
+  background-color: rgba(128, 128, 128, 0.16);
+  border-radius: 16px;
   padding: 0 3px;
 }
 
@@ -80,6 +80,6 @@
   display: block;
   max-width: 100%;
   max-height: 300px;
-  border-radius: 6px;
+  border-radius: 16px;
   margin: 4px 0;
 }

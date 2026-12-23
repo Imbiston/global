@@ -175,7 +175,7 @@ const renderNode = (src, node) => {
           key={nextKey()}
           href={safeHref}
           target="_blank"
-          rel="noreferrer"
+          rel="nofollow ugc noopener noreferrer"
           className="md-link"
         >
           {renderInlineChildren(src, node)}
@@ -235,17 +235,24 @@ export const renderMarkdownPreview = (text) => {
 
 // TextField with a live markdown preview rendered behind it.
 // Syntax markers are shown faded; formatting is applied to the content.
-const MarkdownEditor = ({
+const MarkdownEditor = React.forwardRef(({
   value,
   rows = 4,
   sx,
   inputProps,
   margin,
   ...props
-}) => {
+}, forwardedRef) => {
   const previewRef = useRef(null);
   const inputRef = useRef(null);
   const gridRef = useRef(null);
+
+  // Expose the underlying textarea so callers can insert text at the caret
+  const setInputRef = (el) => {
+    inputRef.current = el;
+    if (typeof forwardedRef === "function") forwardedRef(el);
+    else if (forwardedRef) forwardedRef.current = el;
+  };
 
   // The preview must overlay the textarea exactly: the MUI TextField wraps
   // the textarea inside an InputBase (border, label notch...), so we measure
@@ -335,7 +342,7 @@ const MarkdownEditor = ({
       </Box>
       <TextField
         {...props}
-        inputRef={inputRef}
+        inputRef={setInputRef}
         value={value}
         multiline
         rows={rows}
@@ -346,13 +353,13 @@ const MarkdownEditor = ({
         sx={{
           "& textarea": {
             color: "transparent",
-            caretColor: "rgba(0, 0, 0, 0.87)",
+            caretColor: "currentColor",
             overflowY: "scroll",
           },
         }}
       />
     </Box>
   );
-};
+});
 
 export default MarkdownEditor;

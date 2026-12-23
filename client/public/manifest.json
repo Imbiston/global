@@ -1,9 +1,10 @@
 {
-  "short_name": "Colibri",
-  "name": "Colibri — Social network",
-  "description": "Post, comment, chat with end-to-end encrypted messages and get certified Colibri Plus or Gold.",
+  "short_name": "Global",
+  "name": "Global - Social network",
+  "description": "Post, comment, chat with end-to-end encrypted messages and get certified Global Plus or Business.",
   "lang": "en",
   "dir": "ltr",
+  "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

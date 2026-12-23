@@ -58,6 +58,33 @@ const isFollowing = async (targetUid) => {
   }
 };
 
+// Both directions of the follow relation between two users, in one shot.
+// Used by privacy checks (who can see my media / message me).
+const getRelationship = async (viewerUid, targetUid) => {
+  const empty = {
+    isSelf: false,
+    viewerFollows: false,
+    targetFollows: false,
+  };
+  if (!viewerUid || !targetUid) return empty;
+  if (viewerUid === targetUid) return { ...empty, isSelf: true };
+
+  try {
+    const [viewerSnap, targetSnap] = await Promise.all([
+      get(ref(db, `${P}/follows/${viewerUid}/${targetUid}`)),
+      get(ref(db, `${P}/follows/${targetUid}/${viewerUid}`)),
+    ]);
+    return {
+      isSelf: false,
+      viewerFollows: viewerSnap.exists(),
+      targetFollows: targetSnap.exists(),
+    };
+  } catch (err) {
+    console.log(err);
+    return empty;
+  }
+};
+
 const getFollowCounts = async (uid) => {
   try {
     const [followersSnap, followingSnap] = await Promise.all([
@@ -75,4 +102,4 @@ const getFollowCounts = async (uid) => {
   }
 };
 
-export { followUser, unfollowUser, isFollowing, getFollowCounts };
+export { followUser, unfollowUser, isFollowing, getRelationship, getFollowCounts };

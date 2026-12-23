@@ -1,4 +1,4 @@
-import { IconButton, Stack, Typography } from "@mui/material";
+import { IconButton, Stack, TextField, Typography } from "@mui/material";
 import { Box } from "@mui/system";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -10,14 +10,20 @@ import {
   set,
   remove,
 } from "firebase/database";
-import ArrowBackIosNew from "@mui/icons-material/ArrowBackIosNew";
+import {
+  CaretLeft as ArrowBackIosNew,
+  MagnifyingGlass,
+} from "@phosphor-icons/react";
 import MsIcon from "./MsIcon";
+import NewConversationDialog from "./NewConversationDialog";
 import { Link } from "react-router-dom";
 import {
   sendMessage,
   updateMessage,
   deleteMessage,
   markConversationRead,
+  setMessageReaction,
+  isDirectChatId,
 } from "../api/messages";
 import { db } from "../firebase";
 import {
@@ -33,6 +39,7 @@ import SendMessage from "./SendMessage";
 import UserAvatar from "./UserAvatar";
 import CertifiedBadge from "./CertifiedBadge";
 import HorizontalStack from "./util/HorizontalStack";
+import { useI18n } from "../helpers/i18n";
 
 const messageToJSON = (raw, id) => ({
   id,
@@ -52,8 +59,14 @@ const messageToJSON = (raw, id) => ({
 
 const Messages = (props) => {
   const messagesEndRef = useRef(null);
+  const { t } = useI18n();
   const user = isLoggedIn();
   const [messages, setMessages] = useState(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  // Search needs a larger window than the default feed.
+  const [messageLimit, setMessageLimit] = useState(50);
+  const [reactions, setReactions] = useState({});
   const [loading, setLoading] = useState(true);
   const [replyTo, setReplyTo] = useState(null);
   const [typing, setTyping] = useState(false);
@@ -70,10 +83,20 @@ const Messages = (props) => {
   // leak a reply quote into another discussion
   const replyDraftsRef = useRef({});
 
+  const conservantUid =
+    props.conservant && (props.conservant._id || props.conservant.userId);
+  // Fall back to a synthetic "new" conversation if the entry is missing.
+  // This prevents the chat area from being stuck on its loading skeleton
+  // when a discussion is opened before any message exists.
   const conversation =
-    props.conversations &&
     props.conservant &&
-    props.getConversation(props.conversations, props.conservant._id);
+    props.getConversation &&
+    (props.getConversation(props.conversations || [], conservantUid) || {
+      _id: conservantUid,
+      recipient: props.conservant,
+      new: true,
+      messages: [],
+    });
 
   const setDirection = (messages) => {
     messages.forEach((message) => {
@@ -88,8 +111,13 @@ const Messages = (props) => {
   const conversationId = conversation && conversation._id;
   const isNewConversation = conversation && conversation.new;
   const recipientUid =
-    conversation && conversation.recipient && conversation.recipient._id;
-  const isBotChat = recipientUid === OFFICIAL_UID;
+    conversation &&
+    conversation.recipient &&
+    (conversation.recipient._id || conversation.recipient.userId);
+  // Only a real two-participant chat with the official account counts as
+  // the bot chat: forged chat ids must not impersonate @Global.
+  const isBotChat =
+    recipientUid === OFFICIAL_UID && isDirectChatId(conversationId);
   // Only staff may write to the official bot account
   const [canMessageBot, setCanMessageBot] = useState(true);
   useEffect(() => {
@@ -101,7 +129,9 @@ const Messages = (props) => {
   }, [isBotChat, user && (user.userId || user._id)]);
   // Stable key per conversation (recipient uid survives the new->real id swap)
   const replyKey =
-    conversation && conversation.recipient && conversation.recipient._id;
+    conversation &&
+    conversation.recipient &&
+    (conversation.recipient._id || conversation.recipient.userId);
 
   const storeReply = (msg) => {
     if (replyKey) replyDraftsRef.current[replyKey] = msg || null;
@@ -139,7 +169,7 @@ const Messages = (props) => {
     const messagesQuery = query(
       ref(db, `chats/${conversationId}/msgs`),
       orderByChild("time"),
-      limitToLast(50)
+      limitToLast(messageLimit)
     );
 
     const otherUid = props.conservant._id;
@@ -213,7 +243,7 @@ const Messages = (props) => {
               );
               msg.content =
                 dec === null
-                  ? "Encrypted message — key unavailable on this device"
+                  ? t("messages.encryptedUnavailable")
                   : dec;
             }
             if (
@@ -268,7 +298,20 @@ const Messages = (props) => {
 
     return () => unsubscribe();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [conversationId, isNewConversation, props.conservant]);
+  }, [conversationId, isNewConversation, props.conservant, messageLimit]);
+
+  // Reactions live next to the messages so both participants share them.
+  useEffect(() => {
+    if (!conversationId || isNewConversation) {
+      setReactions({});
+      return undefined;
+    }
+    const unsubscribe = onValue(
+      ref(db, `chats/${conversationId}/reactions`),
+      (snap) => setReactions(snap.exists() ? snap.val() : {})
+    );
+    return () => unsubscribe();
+  }, [conversationId, isNewConversation]);
 
   // Listen to the other participant's delivered timestamp (double check)
   useEffect(() => {
@@ -426,7 +469,11 @@ const Messages = (props) => {
       );
     }
 
-    const data = await sendMessage(user, newMessage, conversation.recipient._id);
+    const data = await sendMessage(
+      user,
+      newMessage,
+      conversation.recipient._id || conversation.recipient.userId
+    );
 
     if (data && data.conversationId && isNewConversation) {
       // Replace the temporary "new" conversation with the real RTDB one
@@ -446,9 +493,31 @@ const Messages = (props) => {
     await deleteMessage(user, conversationId, message.id);
   };
 
+  const toggleSearch = () => {
+    const next = !searchOpen;
+    setSearchOpen(next);
+    setSearch("");
+    // Widen the loaded window while searching, restore the light feed after.
+    setMessageLimit(next ? 500 : 50);
+  };
+
+  const handleReact = async (messageId, emoji) => {
+    if (!conversationId || !messageId) return;
+    await setMessageReaction(user, conversationId, messageId, emoji);
+  };
+
+  const searchTerm = search.trim().toLowerCase();
+  const visibleMessages = searchTerm
+    ? (messages || []).filter(
+        (m) =>
+          !m.deleted &&
+          String(m.content || "").toLowerCase().includes(searchTerm)
+      )
+    : messages || [];
+
   // Group consecutive deleted messages into a single placeholder
   const displayItems = [];
-  (messages || []).forEach((message) => {
+  visibleMessages.forEach((message) => {
     const last = displayItems[displayItems.length - 1];
     if (message.deleted && last && last.type === "deleted") {
       last.count += 1;
@@ -459,28 +528,46 @@ const Messages = (props) => {
     }
   });
 
+  // Group consecutive messages from the same side sent within 5 minutes:
+  // only the last one of a group shows the timestamp.
+  const GROUP_MS = 60 * 1000;
+  displayItems.forEach((item, i) => {
+    if (item.type !== "message") return;
+    const prev = displayItems[i - 1];
+    const current = item.message;
+    // The list is rendered column-reverse: the first message of a group in
+    // data order is the one shown at the bottom, so it carries the time.
+    item.showTime =
+      !prev ||
+      prev.type !== "message" ||
+      prev.message.direction !== current.direction ||
+      Math.abs(
+        (current.createdAt || 0) - (prev.message.createdAt || 0)
+      ) > GROUP_MS;
+  });
+
   const deletedLabel = (count) => {
-    if (count === 1) return "Message deleted";
-    if (count <= 3) return `${count} messages deleted`;
-    return "Several messages deleted";
+    if (count === 1) return t("messages.messageDeleted");
+    if (count <= 3) return t("messages.messagesDeleted", { count });
+    return t("messages.severalMessagesDeleted");
   };
 
   return props.conservant ? (
-    <>
-      {messages && conversation && !loading ? (
+    <Stack sx={{ height: "100%", minHeight: 0 }}>
+      {conversation && (conversation.new || (messages && !loading)) ? (
         <>
           <HorizontalStack
             alignItems="center"
             spacing={2}
-            sx={{ px: 2, height: "60px" }}
+            sx={{ px: 2, height: "60px", flexShrink: 0 }}
           >
             {props.mobile && (
               <IconButton
                 onClick={() => props.setConservant(null)}
                 sx={{ padding: 0 }}
-                aria-label="Back to conversations"
+                aria-label={t("messages.backToConversations")}
               >
-                <ArrowBackIosNew />
+                <ArrowBackIosNew size={24} />
               </IconButton>
             )}
             <UserAvatar
@@ -490,35 +577,50 @@ const Messages = (props) => {
             />
             <Box>
               <Typography>
-                <Link to={"/users/" + props.conservant.username}>
+                <Link to={"/@" + props.conservant.username}>
                   <b>{props.conservant.username}</b>
                 </Link>
                 <CertifiedBadge
                   uid={props.conservant.userId || props.conservant._id}
                   username={props.conservant.username}
-                  size={16}
                 />
               </Typography>
               {typing && (
                 <Typography variant="caption" color="primary.main">
-                  is typing…
+                  {t("messages.isTyping")}
                 </Typography>
               )}
             </Box>
+            <IconButton
+              onClick={toggleSearch}
+              aria-label={t("messages.searchConversation")}
+              sx={{ ml: "auto" }}
+            >
+              <MagnifyingGlass size={20} />
+            </IconButton>
           </HorizontalStack>
-          <Box
-            sx={{
-              height: "calc(100vh - 240px)",
-              "@supports (height: 100dvh)": {
-                height: "calc(100dvh - 240px)",
-              },
-            }}
-          >
-            <Box sx={{ height: "100%" }}>
-              <Stack
-                sx={{ padding: 2, overflowY: "auto", maxHeight: "100%" }}
-                direction="column-reverse"
-              >
+          {searchOpen && (
+            <Box sx={{ px: 2, pb: 1 }}>
+              <TextField
+                fullWidth
+                size="small"
+                autoFocus
+                placeholder={t("messages.searchConversation")}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              {searchTerm && (
+                <Typography variant="caption" color="text.secondary">
+                  {t("messages.results", { count: visibleMessages.length })}
+                </Typography>
+              )}
+            </Box>
+          )}
+          <Box sx={{ flex: 1, minHeight: 0 }}>
+            <Stack
+              sx={{ padding: 2, height: "100%", overflowY: "auto" }}
+              direction="column-reverse"
+            >
                 <div ref={messagesEndRef} />
                 {displayItems.map((item, i) =>
                   item.type === "deleted" ? (
@@ -526,15 +628,61 @@ const Messages = (props) => {
                       key={"del-" + i}
                       variant="caption"
                       color="text.secondary"
-                      sx={{ textAlign: "center", width: "100%", py: 0.5, fontStyle: "italic" }}
+                      sx={{
+                        textAlign: "center",
+                        width: "fit-content",
+                        mx: "auto",
+                        px: 1,
+                        py: 0.5,
+                        fontStyle: "italic",
+                        bgcolor: "action.hover",
+                        borderRadius: 2,
+                        cornerShape: "squircle",
+                      }}
                     >
                       {deletedLabel(item.count)}
                     </Typography>
                   ) : (
+                    <Box
+                      key={item.message.id || i}
+                      id={"msg-" + (item.message.id || i)}
+                      onClick={
+                        searchTerm
+                          ? () => {
+                              const targetId = item.message.id;
+                              setSearch("");
+                              setTimeout(() => {
+                                const el = document.getElementById(
+                                  "msg-" + targetId
+                                );
+                                if (el) {
+                                  el.scrollIntoView({
+                                    behavior: "smooth",
+                                    block: "center",
+                                  });
+                                }
+                              }, 200);
+                            }
+                          : undefined
+                      }
+                      sx={searchTerm ? { cursor: "pointer" } : undefined}
+                    >
                     <Message
                       conservant={props.conservant}
                       message={item.message}
-                      key={item.message.id || i}
+                      showCertCards={isBotChat}
+                      showTime={item.showTime}
+                      grouped={
+                        i > 0 &&
+                        displayItems[i - 1].type === "message" &&
+                        displayItems[i - 1].message.direction ===
+                          item.message.direction &&
+                        Math.abs(
+                          (item.message.createdAt || 0) -
+                            (displayItems[i - 1].message.createdAt || 0)
+                        ) <=
+                        60 * 1000
+                      }
                       status={
                         item.message.direction !== "from"
                           ? null
@@ -547,11 +695,22 @@ const Messages = (props) => {
                       onReply={() => storeReply(item.message)}
                       onEdit={handleEditMessage}
                       onDelete={handleDeleteMessage}
+                      reactions={
+                        reactions[item.message.id] || null
+                      }
+                      myReaction={
+                        reactions[item.message.id]
+                          ? reactions[item.message.id][user.userId] || null
+                          : null
+                      }
+                      onReact={(emoji) =>
+                        handleReact(item.message.id, emoji)
+                      }
                     />
+                    </Box>
                   )
                 )}
-              </Stack>
-            </Box>
+            </Stack>
           </Box>
           <SendMessage
             onSendMessage={handleSendMessage}
@@ -562,7 +721,7 @@ const Messages = (props) => {
             disabled={isBotChat && !canMessageBot}
             notice={
               isBotChat && !canMessageBot
-                ? "Official account — reserved for the Colibri team"
+                ? t("messages.officialReserved")
                 : null
             }
           />
@@ -572,7 +731,7 @@ const Messages = (props) => {
           <MessageFeedSkeleton />
         </Stack>
       )}
-    </>
+    </Stack>
   ) : (
     <Stack
       sx={{ height: "100%" }}
@@ -581,10 +740,11 @@ const Messages = (props) => {
       spacing={2}
     >
       <MsIcon name="send" size={80} />
-      <Typography variant="h5">Colibri Messenger</Typography>
+      <Typography variant="h5">Global Messenger</Typography>
       <Typography color="text.secondary">
-        Privately message other users on Colibri
+        {t("messages.messengerSubtitle")}
       </Typography>
+      <NewConversationDialog onSelect={props.setConservant} />
     </Stack>
   );
 };

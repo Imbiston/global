@@ -130,7 +130,9 @@ const getPublicKeys = async (uid, myUid) => {
       }
       const hist = [];
       if (histSnap.exists()) {
-        histSnap.forEach((child) => hist.push(child.val()));
+        histSnap.forEach((child) => {
+          hist.push(child.val());
+        });
       }
       cacheSet(pubHistoryCache, uid, hist);
       hist.forEach(push);
@@ -166,7 +168,9 @@ const fetchFreshPublicKeys = async (uid) => {
     }
     const hist = [];
     if (histSnap.exists()) {
-      histSnap.forEach((child) => hist.push(child.val()));
+      histSnap.forEach((child) => {
+        hist.push(child.val());
+      });
     }
     cacheSet(pubHistoryCache, uid, hist);
     hist.forEach(push);
@@ -237,6 +241,11 @@ export const ensureMyKeyPair = async (uid) => {
     // A divergent localStorage pair is archived remotely so every device
     // can still decrypt messages that were encrypted with it.
     const local = readStoredKeys(uid);
+    // A new device starts empty: cache the account's current pair locally
+    // so it can decrypt immediately, even before the next sync.
+    if (remoteCurrent && !local) {
+      storeLocalKeys(uid, remoteCurrent);
+    }
     if (local && local.priv && local.pub) {
       const localId = pairId(local);
       const knownRemote =
@@ -260,7 +269,8 @@ export const ensureMyKeyPair = async (uid) => {
       const pub = await crypto.subtle.exportKey("jwk", kp.publicKey);
       keys = { priv, pub };
       storeLocalKeys(uid, keys);
-      await set(ref(db, `postit/e2eKeys/${uid}`), keys);
+      // update() (not set) so archived "prev" pairs are never destroyed.
+      await update(e2eRef, { priv, pub });
       pairs.unshift(keys);
       myPairsCache[uid] = pairs;
     } else if (!remoteCurrent) {
@@ -297,6 +307,23 @@ export const ensureMyKeyPair = async (uid) => {
     console.log("E2E keypair error", err);
     return null;
   }
+};
+
+// Pulls the account's current key pair onto this device (new PC, new
+// browser). Safe to call any time: it only reads the owner's own node.
+export const syncMyKeys = async (uid) => {
+  if (!uid) throw new Error("You must be signed in.");
+  const snap = await get(ref(db, `postit/e2eKeys/${uid}`));
+  if (!snap.exists()) {
+    throw new Error("No encryption keys found for this account.");
+  }
+  const value = snap.val() || {};
+  if (!value.priv || !value.pub) {
+    throw new Error("No current key pair found for this account.");
+  }
+  storeLocalKeys(uid, { priv: value.priv, pub: value.pub });
+  resetKeyCaches();
+  return true;
 };
 
 export const getPublicKey = async (uid, myUid) => {
@@ -381,4 +408,130 @@ export const decryptText = async (chatId, otherUid, myUid, b64) => {
   const first = await attempt(false);
   if (first !== null) return first;
   return attempt(true);
+};
+
+// --- Encrypted key backup -------------------------------------------------
+// The keys are already synced in Firebase for the same account, but a backup
+// file survives account loss or migration. It is encrypted locally with
+// PBKDF2 + AES-GCM: the passphrase never leaves the device.
+
+const BACKUP_ITERATIONS = 200000;
+
+const deriveBackupKey = async (passphrase, salt, iterations) => {
+  const baseKey = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(passphrase),
+    "PBKDF2",
+    false,
+    ["deriveKey"]
+  );
+  return crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt, iterations, hash: "SHA-256" },
+    baseKey,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"]
+  );
+};
+
+const resetKeyCaches = () => {
+  [myPairsCache, sharedKeyCache].forEach((cache) => {
+    Object.keys(cache).forEach((key) => delete cache[key]);
+  });
+};
+
+export const exportKeyBackup = async (uid, passphrase) => {
+  if (!uid) throw new Error("You must be signed in.");
+  if (!passphrase || passphrase.length < 8) {
+    throw new Error("The passphrase must be at least 8 characters.");
+  }
+  const pairs = await getMyKeyPairs(uid);
+  const usable = pairs.filter((p) => p && p.priv && p.pub);
+  if (!usable.length) throw new Error("No encryption keys to back up yet.");
+
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveBackupKey(passphrase, salt, BACKUP_ITERATIONS);
+  const payload = JSON.stringify({
+    v: 1,
+    uid,
+    pairs: usable,
+    exportedAt: Date.now(),
+  });
+  const ciphertext = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv },
+    key,
+    new TextEncoder().encode(payload)
+  );
+
+  return JSON.stringify({
+    app: "Global",
+    kind: "e2e-key-backup",
+    v: 1,
+    kdf: "PBKDF2-SHA256",
+    iterations: BACKUP_ITERATIONS,
+    salt: b64encode(salt),
+    iv: b64encode(iv),
+    data: b64encode(new Uint8Array(ciphertext)),
+  });
+};
+
+export const importKeyBackup = async (uid, passphrase, rawBackup) => {
+  if (!uid) throw new Error("You must be signed in.");
+  if (!passphrase) throw new Error("Enter the backup passphrase.");
+
+  let backup;
+  try {
+    backup = JSON.parse(rawBackup);
+  } catch (err) {
+    throw new Error("This file is not a valid key backup.");
+  }
+  if (!backup || backup.kind !== "e2e-key-backup" || !backup.data) {
+    throw new Error("This file is not a valid key backup.");
+  }
+
+  const salt = b64decode(backup.salt || "");
+  const iv = b64decode(backup.iv || "");
+  const key = await deriveBackupKey(
+    passphrase,
+    salt,
+    backup.iterations || BACKUP_ITERATIONS
+  );
+
+  let plain;
+  try {
+    plain = await crypto.subtle.decrypt(
+      { name: "AES-GCM", iv },
+      key,
+      b64decode(backup.data)
+    );
+  } catch (err) {
+    throw new Error("Wrong passphrase or corrupted backup.");
+  }
+
+  const payload = JSON.parse(new TextDecoder().decode(plain));
+  const pairs = Array.isArray(payload.pairs)
+    ? payload.pairs.filter((p) => p && p.priv && p.pub)
+    : [];
+  if (!pairs.length) throw new Error("The backup contains no usable keys.");
+
+  // Merge into the account: keep the existing current pair if any, archive
+  // every restored pair so old messages can be decrypted again.
+  const e2eRef = ref(db, `postit/e2eKeys/${uid}`);
+  const snap = await get(e2eRef);
+  const remote = snap.exists() ? snap.val() || {} : {};
+  const updates = {};
+  if (!remote.priv || !remote.pub) {
+    updates.priv = pairs[0].priv;
+    updates.pub = pairs[0].pub;
+  }
+  const stamp = Date.now();
+  pairs.forEach((pair, i) => {
+    updates[`prev/${stamp}-${i}`] = pair;
+  });
+  await update(e2eRef, updates);
+
+  storeLocalKeys(uid, pairs[0]);
+  resetKeyCaches();
+  return pairs.length;
 };

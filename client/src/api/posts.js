@@ -8,15 +8,48 @@ import {
   increment,
 } from "firebase/database";
 import { db } from "../firebase";
-import { isLoggedIn, filter } from "../helpers/authHelper";
+import { isLoggedIn, filter, isStaff } from "../helpers/authHelper";
+import {
+  getModerationStatus,
+  isHiddenAccount,
+} from "../helpers/moderation";
+import { getPrivateUids } from "../helpers/privateIndex";
+import { getBlockedUids, getMutedUids } from "../helpers/blocks";
 import { rankPostsForUser } from "./recommendations";
+import {
+  getRecommendationFeedback,
+  hiddenPostIds,
+} from "../engine/feedback";
 import { hitRateLimit, rateLimitError } from "../helpers/rateLimit";
 import { deleteImagesInText } from "./images";
+
+const extractHashtags = (text) => {
+  if (!text) return [];
+  const matches = String(text).toLowerCase().match(/#[\p{L}\p{N}_]+/gu) || [];
+  const tags = matches
+    .map((m) => m.replace(/^#/, "").replace(/[.,!?;:)}\]]+$/g, ""))
+    .filter(Boolean);
+  return [...new Set(tags)];
+};
 
 const PAGE_SIZE = 10;
 const USER_LIKES_PAGE_SIZE = 10;
 
 const P = "postit";
+
+// The pseudo stored on posts/comments must match the live profile (the
+// database rules enforce it). The session copy can be stale after a rename
+// made on another device, so read the current value.
+const freshPseudo = async (user) => {
+  const uid = user && (user.userId || user._id);
+  if (!uid) return (user && user.username) || "";
+  try {
+    const snap = await get(ref(db, `profils/${uid}/pseudo`));
+    return snap.exists() ? snap.val() : user.username || "";
+  } catch (e) {
+    return user.username || "";
+  }
+};
 
 const currentUser = () => isLoggedIn();
 
@@ -27,25 +60,39 @@ const toArray = (value) => {
   return [];
 };
 
-const postToJSON = (id, raw) => ({
-  _id: id,
-  title: raw.title,
-  content: raw.content,
-  posterId: raw.posterId,
-  poster: {
-    _id: raw.posterId,
-    userId: raw.posterId,
-    username: raw.posterPseudo,
-  },
-  likeCount: raw.likeCount || 0,
-  commentCount: raw.commentCount || 0,
-  viewCount: raw.viewCount || 0,
-  edited: !!raw.edited,
-  createdAt: raw.createdAt || 0,
-  likePreview: toArray(raw.likePreview),
-  repostOf: raw.repostOf || null,
-  repostCount: raw.repostCount || 0,
-});
+const postToJSON = (id, raw) => {
+  const rawTitle = (raw.title || "").trim();
+  const rawContent = raw.content || "";
+  // Titles no longer exist: fold legacy titles into the description.
+  const content =
+    rawTitle && !raw.repostOf && !rawContent.startsWith(rawTitle)
+      ? `${rawTitle}\n\n${rawContent}`.trim()
+      : rawContent;
+
+  return {
+    _id: id,
+    title: "",
+    content,
+    posterId: raw.posterId,
+    poster: {
+      _id: raw.posterId || "",
+      userId: raw.posterId || "",
+      username: raw.posterPseudo || "unknown",
+    },
+    likeCount: raw.likeCount || 0,
+    commentCount: raw.commentCount || 0,
+    viewCount: raw.viewCount || 0,
+    edited: !!raw.edited,
+    createdAt: raw.createdAt || 0,
+    likePreview: toArray(raw.likePreview),
+    repostOf: raw.repostOf || null,
+    repostCount: raw.repostCount || 0,
+    // Optional fields that must survive the DB -> UI conversion.
+    poll: raw.poll || null,
+    image: raw.image || "",
+    hashtags: toArray(raw.hashtags),
+  };
+};
 
 // Short-lived cache: the feed re-fetches the full post list on every
 // page/sort/mode change. All post mutations go through this module and
@@ -63,15 +110,43 @@ const getAllPosts = async () => {
     return allPostsCache;
   }
 
-  const snap = await get(ref(db, P + "/posts"));
   const posts = [];
-  if (snap.exists()) {
-    snap.forEach((child) => {
-      posts.push({ id: child.key, ...child.val() });
+  let loaded = false;
+  // IDs come from the public postIndex; each post is then read on its own
+  // so database rules can hide private accounts' / blocked users' posts.
+  const indexSnap = await get(ref(db, P + "/postIndex")).catch(() => null);
+  if (indexSnap) {
+    loaded = true;
+    const ids = [];
+    indexSnap.forEach((child) => {
+      ids.push(child.key);
     });
+    const snaps = await Promise.all(
+      ids.map((id) =>
+        get(ref(db, `${P}/posts/${id}`)).catch(() => null)
+      )
+    );
+    snaps.forEach((snap) => {
+      if (snap && snap.exists()) {
+        posts.push({ id: snap.key, ...snap.val() });
+      }
+    });
+  } else {
+    // While the index is being migrated (or rules not deployed yet).
+    const snap = await get(ref(db, P + "/posts")).catch(() => null);
+    if (snap && snap.exists()) {
+      loaded = true;
+      snap.forEach((child) => {
+        posts.push({ id: child.key, ...child.val() });
+      });
+    }
   }
-  allPostsCache = posts;
-  allPostsCacheTime = Date.now();
+  // Never cache a failed read: an empty cached list would hide every post
+  // for the whole TTL (0 posts on profiles, empty feed).
+  if (loaded) {
+    allPostsCache = posts;
+    allPostsCacheTime = Date.now();
+  }
   return posts;
 };
 
@@ -127,7 +202,9 @@ const applyReposts = async (posts, uid) => {
   const snap = await get(ref(db, `${P}/userReposts/${uid}`));
   const repostedIds = new Set();
   if (snap.exists()) {
-    snap.forEach((child) => repostedIds.add(child.key));
+    snap.forEach((child) => {
+      repostedIds.add(child.key);
+    });
   }
 
   posts.forEach((post) => {
@@ -164,12 +241,69 @@ const sortPosts = (posts, sortBy) => {
 const paginate = (items, page) =>
   items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
+// Private-account gate: a private member's posts — and reposts of those
+// posts — are only shown to the member, their followers and staff.
+const buildVisibilityGate = async (viewer) => {
+  const [privateUids, blocked, muted] = await Promise.all([
+    getPrivateUids(),
+    getBlockedUids(),
+    getMutedUids().catch(() => new Set()),
+  ]);
+  const privateIds = Object.keys(privateUids || {}).filter(
+    (uid) => privateUids[uid]
+  );
+
+  const viewerUid = viewer && (viewer.userId || viewer._id);
+  const allowed = new Set();
+  if (viewerUid) {
+    allowed.add(viewerUid);
+    try {
+      const followsSnap = await get(ref(db, `${P}/follows/${viewerUid}`));
+      if (followsSnap.exists()) {
+        followsSnap.forEach((child) => {
+          allowed.add(child.key);
+        });
+      }
+    } catch (err) {
+      console.log(err);
+    }
+    if (await isStaff(viewerUid)) {
+      privateIds.forEach((uid) => allowed.add(uid));
+    }
+  }
+
+  return { privateIds: new Set(privateIds), allowed, blocked, muted };
+};
+
+const canSeeAuthor = (gate, uid) => {
+  if (!gate) return true;
+  if (gate.blocked && gate.blocked.has(uid)) return false;
+  if (gate.muted && gate.muted.has(uid)) return false;
+  return !gate.privateIds.has(uid) || gate.allowed.has(uid);
+};
+
+const filterVisiblePosts = (posts, gate, byId) => {
+  if (!gate) return posts;
+  return posts.filter((post) => {
+    if (post.posterId) {
+      if (gate.blocked && gate.blocked.has(post.posterId)) return false;
+      if (gate.muted && gate.muted.has(post.posterId)) return false;
+    }
+    if (!canSeeAuthor(gate, post.posterId)) return false;
+    const originalId = post.repostOf && post.repostOf.postId;
+    if (!originalId) return true;
+    const original = byId && byId.get(originalId);
+    return !original || canSeeAuthor(gate, original.posterId);
+  });
+};
+
 const getPosts = async (token, query) => {
   try {
     let {
       page = 1,
       sortBy = "-createdAt",
       author,
+      authorId,
       search,
       following,
       recommended,
@@ -179,25 +313,49 @@ const getPosts = async (token, query) => {
     const user = currentUser();
 
     const allPosts = await getAllPosts();
-    let posts = allPosts;
+    const gate = await buildVisibilityGate(user);
+    const byId = new Map(allPosts.map((post) => [post.id, post]));
+    let posts = filterVisiblePosts(allPosts, gate, byId);
+
+    // Explicit negative feedback ("not interested"…) hides posts.
+    if (user && user.userId) {
+      const feedback = await getRecommendationFeedback(user.userId);
+      const hidden = new Set(hiddenPostIds(feedback));
+      if (hidden.size) {
+        posts = posts.filter((post) => !hidden.has(post.id));
+      }
+    }
 
     if (following && user) {
       const followsSnap = await get(ref(db, P + "/follows/" + user.userId));
       const followedIds = new Set();
       if (followsSnap.exists()) {
-        followsSnap.forEach((child) => followedIds.add(child.key));
+        followsSnap.forEach((child) => {
+          followedIds.add(child.key);
+        });
       }
-      posts = posts.filter((post) => followedIds.has(post.posterId));
+      // Your own posts always stay in your following feed.
+      posts = posts.filter(
+        (post) =>
+          followedIds.has(post.posterId) || post.posterId === user.userId
+      );
     }
 
-    if (author) {
-      posts = posts.filter((post) => post.posterPseudo === author);
+    if (authorId) {
+      posts = posts.filter((post) => post.posterId === authorId);
+    } else if (author) {
+      const needle = String(author).toLowerCase();
+      posts = posts.filter(
+        (post) => String(post.posterPseudo || "").toLowerCase() === needle
+      );
     }
 
     if (search) {
       const needle = search.toLowerCase();
       posts = posts.filter((post) =>
-        (post.title || "").toLowerCase().includes(needle)
+        ((post.title || "") + " " + (post.content || ""))
+          .toLowerCase()
+          .includes(needle)
       );
     }
 
@@ -231,8 +389,16 @@ const getPost = async (postId, token) => {
       return { error: "Post does not exist" };
     }
 
-    const post = postToJSON(raw.id, raw);
     const user = currentUser();
+
+    const allPosts = await getAllPosts();
+    const gate = await buildVisibilityGate(user);
+    const byId = new Map(allPosts.map((p) => [p.id, p]));
+    if (!filterVisiblePosts([raw], gate, byId).length) {
+      return { error: "This post is not available" };
+    }
+
+    const post = postToJSON(raw.id, raw);
 
     const state = await likeStateForPost(postId, user && user.userId);
     post.liked = state.liked;
@@ -288,9 +454,18 @@ const getUserLikedPosts = async (likerId, token, query) => {
     );
     const validPosts = posts.filter(Boolean);
 
-    await applyLiked(validPosts, user && user.userId);
+    const allPosts = await getAllPosts();
+    const gate = await buildVisibilityGate(user);
+    if (gate && gate.privateIds.has(likerId) && !gate.allowed.has(likerId)) {
+      // Liking a private account's activity is private too.
+      return { data: [], count: 0 };
+    }
+    const byId = new Map(allPosts.map((p) => [p.id, p]));
+    const visiblePosts = filterVisiblePosts(validPosts, gate, byId);
 
-    return { data: validPosts, count };
+    await applyLiked(visiblePosts, user && user.userId);
+
+    return { data: visiblePosts, count };
   } catch (err) {
     console.log(err);
     return { error: err.message };
@@ -302,28 +477,73 @@ const createPost = async (post, user) => {
     const rl = hitRateLimit("createPost", 15, 60 * 60 * 1000);
     if (!rl.allowed) return { error: rateLimitError(rl.retryAfterSec) };
 
-    const { title, content } = post;
+    const { content, poll } = post;
 
-    if (!(title && content)) {
-      return { error: "All input required" };
+    if (!content || !content.trim()) {
+      return { error: "Post content is required" };
     }
 
-    const cleanTitle = filter.clean(title);
     const cleanContent = filter.clean(content);
 
+    // Optional poll: the post text is the question.
+    let cleanPoll = null;
+    if (poll && Array.isArray(poll.options)) {
+      const options = {};
+      poll.options
+        .map((option) => String(option || "").trim().slice(0, 120))
+        .filter(Boolean)
+        .slice(0, 4)
+        .forEach((label, index) => {
+          options["o" + (index + 1)] = label;
+        });
+      if (Object.keys(options).length >= 2) {
+        cleanPoll = { options, votes: {}, createdAt: Date.now() };
+      }
+    }
+
     const newPostRef = push(ref(db, P + "/posts"));
+    const now = Date.now();
+    const hashtags = extractHashtags(cleanContent);
+    const pseudo = await freshPseudo(user);
 
     await set(newPostRef, {
-      title: cleanTitle,
+      title: "",
       content: cleanContent,
       posterId: user.userId,
-      posterPseudo: user.username,
+      posterPseudo: pseudo,
       likeCount: 0,
       commentCount: 0,
       edited: false,
-      createdAt: Date.now(),
+      createdAt: now,
       likePreview: [],
+      ...(cleanPoll ? { poll: cleanPoll } : {}),
+      ...(hashtags.length ? { hashtags } : {}),
     });
+
+    // The public index is what the feed reads: without it the post exists but
+    // never shows up again after a reload. Write it on its own so a hashtag
+    // failure can never prevent the post from being indexed.
+    try {
+      await set(ref(db, `${P}/postIndex/${newPostRef.key}`), {
+        posterId: user.userId,
+        createdAt: now,
+      });
+    } catch (e) {
+      console.warn("Post index update failed:", e);
+    }
+
+    if (hashtags.length) {
+      try {
+        const updates = {};
+        hashtags.forEach((tag) => {
+          updates[`${P}/hashtags/${tag}/posts/${newPostRef.key}`] = now;
+        });
+        await update(ref(db), updates);
+      } catch (e) {
+        // Best effort: the hashtags are already stored on the post itself.
+        console.warn("Hashtag index update failed:", e);
+      }
+    }
 
     invalidatePostsCache();
 
@@ -344,14 +564,16 @@ const repostPost = async (original, user) => {
 
     const newPostRef = push(ref(db, P + "/posts"));
     const now = Date.now();
+    const pseudo = await freshPseudo(user);
 
-    // Single atomic write: the repost post + repost index + counter
+    // Atomic write of everything the reposter owns. The original's counter
+    // is written separately: rules only allow its author to change it.
     await update(ref(db), {
       [`${P}/posts/${newPostRef.key}`]: {
         title: original.title || "",
         content: "",
         posterId: user.userId,
-        posterPseudo: user.username,
+        posterPseudo: pseudo,
         repostOf: {
           postId: original._id,
           pseudo: original.poster && original.poster.username,
@@ -362,6 +584,10 @@ const repostPost = async (original, user) => {
         createdAt: now,
         likePreview: [],
       },
+      [`${P}/postIndex/${newPostRef.key}`]: {
+        posterId: user.userId,
+        createdAt: now,
+      },
       [`${P}/postReposts/${original._id}/${newPostRef.key}`]: {
         createdAt: now,
       },
@@ -369,11 +595,75 @@ const repostPost = async (original, user) => {
         repostId: newPostRef.key,
         createdAt: now,
       },
-      [`${P}/posts/${original._id}/repostCount`]: increment(1),
     });
+    // Best effort: only the original author (or staff) may update this.
+    await update(ref(db), {
+      [`${P}/posts/${original._id}/repostCount`]: increment(1),
+    }).catch(() => {});
 
     invalidatePostsCache();
 
+    return { _id: newPostRef.key };
+  } catch (err) {
+    console.log(err);
+    return { error: err.message };
+  }
+};
+
+// One vote per member; voting again replaces the previous choice.
+const voteOnPoll = async (postId, optionId, user) => {
+  if (!user || !user.userId) return { error: "Sign in to vote" };
+  if (!postId || !optionId) return { error: "Invalid vote" };
+  try {
+    await set(
+      ref(db, `${P}/posts/${postId}/poll/votes/${user.userId}`),
+      optionId
+    );
+    invalidatePostsCache();
+    return { success: true };
+  } catch (err) {
+    return { error: err.message };
+  }
+};
+
+// Quote repost: a normal post with its own comment that embeds the
+// original. It does not touch the repost counter/index.
+const quotePost = async (original, user, content) => {
+  try {
+    if (!original || !original._id || !user || !user.userId) {
+      return { error: "Cannot quote this post" };
+    }
+    const text = String(content || "").trim();
+    if (!text) return { error: "Write something to quote" };
+    if (text.length > 20000) return { error: "Post is too long" };
+
+    const newPostRef = push(ref(db, P + "/posts"));
+    const createdAt = Date.now();
+    const pseudo = await freshPseudo(user);
+    await update(ref(db), {
+      [`${P}/posts/${newPostRef.key}`]: {
+        title: original.title || "",
+        content: filter.clean(text),
+        posterId: user.userId,
+        posterPseudo: pseudo,
+        repostOf: {
+          postId: original._id,
+          pseudo: original.poster && original.poster.username,
+          quote: true,
+        },
+        likeCount: 0,
+        commentCount: 0,
+        edited: false,
+        createdAt,
+        likePreview: [],
+      },
+      [`${P}/postIndex/${newPostRef.key}`]: {
+        posterId: user.userId,
+        createdAt,
+      },
+    });
+
+    invalidatePostsCache();
     return { _id: newPostRef.key };
   } catch (err) {
     console.log(err);
@@ -430,8 +720,18 @@ const updatePost = async (postId, user, data) => {
       return { error: "Not authorized to update post" };
     }
 
+    const previousContent = String(raw.content || "");
+    const nextContent = filter.clean(data.content);
+    if (previousContent !== nextContent) {
+      // Keep the previous version so the author can review edit history.
+      await set(ref(db, `${P}/posts/${postId}/editHistory/${Date.now()}`), {
+        content: previousContent,
+        editedAt: Date.now(),
+      }).catch(() => {});
+    }
+
     await update(ref(db, P + "/posts/" + postId), {
-      content: filter.clean(data.content),
+      content: nextContent,
       edited: true,
     });
 
@@ -442,6 +742,22 @@ const updatePost = async (postId, user, data) => {
   } catch (err) {
     console.log(err);
     return { error: err.message };
+  }
+};
+
+const getEditHistory = async (postId) => {
+  try {
+    const snap = await get(ref(db, `${P}/posts/${postId}/editHistory`));
+    const entries = [];
+    if (snap.exists()) {
+      snap.forEach((child) => {
+        entries.push({ id: child.key, ...(child.val() || {}) });
+      });
+    }
+    return entries.sort((a, b) => (b.editedAt || 0) - (a.editedAt || 0));
+  } catch (err) {
+    console.log(err);
+    return [];
   }
 };
 
@@ -477,27 +793,26 @@ const deletePostCascade = async (postId, rawPost) => {
     await Promise.all(removals);
   }
 
-  // Delete comments (all belong to this post)
+  // Delete comments (all belong to this post). One atomic multi-path update
+  // so the commentIndex rules can still read commenterId while deleting.
   const commentsSnap = await get(ref(db, `${P}/postComments/${postId}`));
   if (commentsSnap.exists()) {
-    const removals = [];
+    const removals = {};
     commentsSnap.forEach((child) => {
       const comment = child.val();
-      removals.push(
-        remove(ref(db, `${P}/postComments/${postId}/${child.key}`))
-      );
-      removals.push(remove(ref(db, `${P}/commentIndex/${child.key}`)));
+      removals[`${P}/postComments/${postId}/${child.key}`] = null;
+      removals[`${P}/commentIndex/${child.key}`] = null;
       if (comment.commenterId) {
-        removals.push(
-          remove(
-            ref(db, `${P}/userPostComments/${comment.commenterId}/${child.key}`)
-          )
-        );
+        removals[
+          `${P}/userPostComments/${comment.commenterId}/${child.key}`
+        ] = null;
       }
       // Free the RTDB-hosted images embedded in this comment
       deleteImagesInText(comment && comment.content);
     });
-    await Promise.all(removals);
+    if (Object.keys(removals).length) {
+      await update(ref(db), removals);
+    }
   }
 
   // Free the RTDB-hosted images embedded in the post itself
@@ -506,7 +821,20 @@ const deletePostCascade = async (postId, rawPost) => {
   // Delete view analytics for this post
   await remove(ref(db, `${P}/postViews/${postId}`));
 
+  if (rawPost && Array.isArray(rawPost.hashtags)) {
+    const tagRemovals = rawPost.hashtags.map((tag) =>
+      remove(ref(db, `${P}/hashtags/${String(tag).toLowerCase()}/posts/${postId}`))
+    );
+    try { await Promise.all(tagRemovals); } catch (e) {}
+  }
+
+  // Remove reports for this post
+  try {
+    await remove(ref(db, `${P}/postReports/${postId}`));
+  } catch (e) {}
+
   invalidatePostsCache();
+  await remove(ref(db, P + "/postIndex/" + postId)).catch(() => {});
   await remove(ref(db, P + "/posts/" + postId));
 };
 
@@ -518,7 +846,11 @@ const deletePost = async (postId, user) => {
       return { error: "Post does not exist" };
     }
 
-    if (raw.posterId !== user.userId && !user.isAdmin) {
+    if (
+      raw.posterId !== user.userId &&
+      !user.isAdmin &&
+      !(await isStaff(user.userId))
+    ) {
       return { error: "Not authorized to delete post" };
     }
 
@@ -615,8 +947,12 @@ const syncLike = async (postId, user, wantLiked) => {
 
   const likesSnap = await get(ref(db, `${P}/postLikes/${postId}`));
   const likes = [];
+  let baseCount = 0;
   if (likesSnap.exists()) {
     likesSnap.forEach((child) => {
+      // Count every like (including our own when unliking) directly while
+      // iterating instead of relying on snapshot.numChildren().
+      baseCount += 1;
       if (child.key === uid) return;
       likes.push({
         _id: child.key,
@@ -627,7 +963,6 @@ const syncLike = async (postId, user, wantLiked) => {
   }
   likes.sort((a, b) => b.createdAt - a.createdAt);
 
-  const baseCount = likesSnap.exists() ? likesSnap.numChildren() : 0;
   const newCount = wantLiked ? baseCount + 1 : Math.max(0, baseCount - 1);
 
   const preview = likes.slice(0, 3).map(({ _id, username }) => ({
@@ -640,8 +975,6 @@ const syncLike = async (postId, user, wantLiked) => {
 
   const now = Date.now();
   await update(ref(db), {
-    [`${P}/posts/${postId}/likeCount`]: newCount,
-    [`${P}/posts/${postId}/likePreview`]: preview.slice(0, 3),
     [`${P}/postLikes/${postId}/${uid}`]: wantLiked
       ? { pseudo: user.username, createdAt: now }
       : null,
@@ -678,14 +1011,16 @@ const unlikePost = async (postId, user) => {
   }
 };
 
-// A view only counts once per user per post per session, and at most
-// once every VIEW_COOLDOWN across sessions — reloads don't farm views.
-const VIEW_COOLDOWN = 30 * 60 * 1000;
+// A view only counts once per user per post per session, after the post
+// has actually been read for a few seconds, and at most once per day
+// across sessions — quick scrolls and reloads don't farm views.
+const VIEW_MIN_DWELL = 5000;
+const VIEW_COOLDOWN = 24 * 60 * 60 * 1000;
 const sessionCountedViews = new Set();
 
 // Records a post view for the current user and returns a cleanup
 // function that adds the time spent on the post (dwell) when it unmounts.
-const trackPostView = (postId, user) => {
+const trackPostView = (postId, user, posterId) => {
   if (!user || !user.userId || !postId) return () => {};
 
   const uid = user.userId;
@@ -694,26 +1029,36 @@ const trackPostView = (postId, user) => {
   const tryCount = !sessionCountedViews.has(sessionKey);
   if (tryCount) sessionCountedViews.add(sessionKey);
 
-  get(ref(db, `${P}/postViews/${postId}/${uid}`))
-    .then((snap) => {
-      const prev = (snap.exists() && snap.val()) || {};
-      const shouldCount =
-        tryCount && start - (prev.lastCountedViewAt || 0) > VIEW_COOLDOWN;
+  // Reading your own post doesn't count as a view.
+  const canCount = tryCount && posterId !== uid;
+  let countTimer = null;
 
-      const updates = {
-        [`${P}/postViews/${postId}/${uid}/lastViewAt`]: start,
-        [`${P}/userPostViews/${uid}/${postId}/lastViewAt`]: start,
-      };
-      if (shouldCount) {
-        updates[`${P}/posts/${postId}/viewCount`] = increment(1);
-        updates[`${P}/postViews/${postId}/${uid}/views`] = increment(1);
-        updates[`${P}/postViews/${postId}/${uid}/lastCountedViewAt`] = start;
-      }
-      return update(ref(db), updates).then(() => invalidatePostsCache());
-    })
-    .catch(() => {});
+  if (canCount) {
+    countTimer = setTimeout(() => {
+      get(ref(db, `${P}/postViews/${postId}/${uid}`))
+        .then((snap) => {
+          const prev = (snap.exists() && snap.val()) || {};
+          const shouldCount =
+            start - (prev.lastCountedViewAt || 0) > VIEW_COOLDOWN;
+
+          const updates = {
+            [`${P}/postViews/${postId}/${uid}/lastViewAt`]: start,
+            [`${P}/userPostViews/${uid}/${postId}/lastViewAt`]: start,
+          };
+          if (shouldCount) {
+            updates[`${P}/posts/${postId}/viewCount`] = increment(1);
+            updates[`${P}/postViews/${postId}/${uid}/views`] = increment(1);
+            updates[`${P}/postViews/${postId}/${uid}/lastCountedViewAt`] =
+              Date.now();
+          }
+          return update(ref(db), updates).then(() => invalidatePostsCache());
+        })
+        .catch(() => {});
+    }, VIEW_MIN_DWELL);
+  }
 
   return () => {
+    if (countTimer) clearTimeout(countTimer);
     const dwell = Math.min(Date.now() - start, 10 * 60 * 1000);
     get(ref(db, `${P}/postViews/${postId}/${uid}`))
       .then((snap) => {
@@ -726,6 +1071,194 @@ const trackPostView = (postId, user) => {
       })
       .catch(() => {});
   };
+};
+
+const hasReportedPost = async (postId, uid) => {
+  if (!postId || !uid) return false;
+  try {
+    const snap = await get(ref(db, `${P}/postReports/${postId}/${uid}`));
+    return snap.exists();
+  } catch (e) {
+    return false;
+  }
+};
+
+const reportPost = async (post, user, reason = "Inappropriate content") => {
+  try {
+    if (!user || !user.userId) {
+      return { error: "You must be logged in to report a post" };
+    }
+    if (!post || !post._id) return { error: "Invalid post" };
+
+    const uid = user.userId;
+    const already = await hasReportedPost(post._id, uid);
+    if (already) return { error: "already_reported" };
+    await set(ref(db, `${P}/postReports/${post._id}/${uid}`), {
+      postId: post._id,
+      reporterUid: uid,
+      reporter: user.username || null,
+      poster: (post.poster && post.poster.username) || null,
+      reason: String(reason).slice(0, 200),
+      createdAt: Date.now(),
+    });
+    return { success: true };
+  } catch (err) {
+    console.log(err);
+    return { error: err.message };
+  }
+};
+
+const getReports = async (user) => {
+  try {
+    if (!user || !user.userId) return { error: "Not authorized" };
+    const staffOk = user.isAdmin || (await isStaff(user.userId));
+    if (!staffOk) return { error: "Not authorized" };
+    const snap = await get(ref(db, `${P}/postReports`));
+    const rows = [];
+    if (snap.exists()) {
+      for (const postChild of snap.children || []) {
+        // compat: some SDKs expose .forEach
+      }
+    }
+    // Use forEach to be safe
+    const out = [];
+    if (snap.exists()) {
+      const promises = [];
+      snap.forEach((postSnap) => {
+        const postId = postSnap.key;
+        const reports = [];
+        postSnap.forEach((rSnap) => {
+          reports.push({ uid: rSnap.key, ...(rSnap.val() || {}) });
+        });
+        reports.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        promises.push(
+          getRawPost(postId)
+            .then((raw) => ({
+              postId,
+              reports,
+              post: raw ? postToJSON(postId, raw) : null,
+            }))
+            .catch(() => ({ postId, reports, post: null }))
+        );
+      });
+      const loaded = await Promise.all(promises);
+      loaded.sort((a, b) => {
+        const ta = Math.max(...(a.reports.map((r) => r.createdAt || 0)), 0);
+        const tb = Math.max(...(b.reports.map((r) => r.createdAt || 0)), 0);
+        return tb - ta;
+      });
+      return { data: loaded };
+    }
+    return { data: [] };
+  } catch (err) {
+    console.log(err);
+    return { error: err.message };
+  }
+};
+
+const getUserReports = async (user) => {
+  try {
+    if (!user || !user.userId) return { error: "Not authorized" };
+    const staffOk = user.isAdmin || (await isStaff(user.userId));
+    if (!staffOk) return { error: "Not authorized" };
+    const snap = await get(ref(db, `${P}/userReports`));
+    const rows = [];
+    if (snap.exists()) {
+      snap.forEach((targetSnap) => {
+        const reports = [];
+        targetSnap.forEach((rSnap) => {
+          reports.push({ uid: rSnap.key, ...(rSnap.val() || {}) });
+        });
+        reports.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        if (reports.length) rows.push({ targetUid: targetSnap.key, reports });
+      });
+      rows.sort(
+        (a, b) =>
+          Math.max(...b.reports.map((r) => r.createdAt || 0), 0) -
+          Math.max(...a.reports.map((r) => r.createdAt || 0), 0)
+      );
+    }
+    return { data: rows };
+  } catch (err) {
+    console.log(err);
+    return { error: err.message };
+  }
+};
+
+const dismissUserReport = async (targetUid, reportUid, user) => {
+  try {
+    if (!user || !user.userId || !targetUid || !reportUid) {
+      return { error: "Missing data" };
+    }
+    const staffOk = user.isAdmin || (await isStaff(user.userId));
+    if (!staffOk) return { error: "Not authorized" };
+    await remove(ref(db, `${P}/userReports/${targetUid}/${reportUid}`));
+    return { success: true };
+  } catch (err) {
+    console.log(err);
+    return { error: err.message };
+  }
+};
+
+const dismissReport = async (postId, reportUid, user) => {
+  try {
+    if (!user || !user.userId) return { error: "Not authorized" };
+    const staffOk = user.isAdmin || (await isStaff(user.userId));
+    if (!staffOk) return { error: "Not authorized" };
+    if (!postId || !reportUid) return { error: "Missing data" };
+    await remove(ref(db, `${P}/postReports/${postId}/${reportUid}`));
+    return { success: true };
+  } catch (err) {
+    console.log(err);
+    return { error: err.message };
+  }
+};
+
+const dismissAllReportsForPost = async (postId, user) => {
+  try {
+    if (!user || !user.userId) return { error: "Not authorized" };
+    const staffOk = user.isAdmin || (await isStaff(user.userId));
+    if (!staffOk) return { error: "Not authorized" };
+    if (!postId) return { error: "Missing data" };
+    await remove(ref(db, `${P}/postReports/${postId}`));
+    return { success: true };
+  } catch (err) {
+    console.log(err);
+    return { error: err.message };
+  }
+};
+
+const hasReportedUser = async (targetUid, uid) => {
+  if (!targetUid || !uid) return false;
+  try {
+    const snap = await get(ref(db, `${P}/userReports/${targetUid}/${uid}`));
+    return snap.exists();
+  } catch (e) {
+    return false;
+  }
+};
+
+const reportUser = async (target, user, reason = "Inappropriate behavior") => {
+  try {
+    if (!user || !user.userId) return { error: "You must be logged in to report a user" };
+    const targetUid = target && (target.userId || target._id);
+    if (!targetUid) return { error: "Invalid user" };
+    if (targetUid === user.userId) return { error: "Cannot report yourself" };
+    const already = await hasReportedUser(targetUid, user.userId);
+    if (already) return { error: "already_reported" };
+    await set(ref(db, `${P}/userReports/${targetUid}/${user.userId}`), {
+      targetUid,
+      targetUsername: target.username || null,
+      reporterUid: user.userId,
+      reporter: user.username || null,
+      reason: String(reason).slice(0, 200),
+      createdAt: Date.now(),
+    });
+    return { success: true };
+  } catch (err) {
+    console.log(err);
+    return { error: err.message };
+  }
 };
 
 const getUserLikes = async (postId, anchor) => {
@@ -818,8 +1351,30 @@ const getCommentIndex = async (commentId) => {
 const getComments = async (params) => {
   try {
     const postId = params.id;
-    const rawComments = await getPostCommentRaws(postId);
-    return buildCommentTree(rawComments);
+    const [rawComments, blocked, muted] = await Promise.all([
+      getPostCommentRaws(postId),
+      getBlockedUids(),
+      getMutedUids().catch(() => new Set()),
+    ]);
+    // Hide comments written by blocked, muted or suspended accounts.
+    const hiddenAuthors = new Set();
+    const authorIds = [
+      ...new Set(rawComments.map((c) => c.commenterId).filter(Boolean)),
+    ];
+    await Promise.all(
+      authorIds.map(async (uid) => {
+        if (isHiddenAccount(await getModerationStatus(uid))) {
+          hiddenAuthors.add(uid);
+        }
+      })
+    );
+    const visible = rawComments.filter(
+      (comment) =>
+        !blocked.has(comment.commenterId) &&
+        !muted.has(comment.commenterId) &&
+        !hiddenAuthors.has(comment.commenterId)
+    );
+    return buildCommentTree(visible);
   } catch (err) {
     console.log(err);
     return [];
@@ -854,13 +1409,21 @@ const getUserComments = async (params) => {
       )
     ).filter(Boolean);
 
+    const allPosts = await getAllPosts();
+    const gate = await buildVisibilityGate(currentUser());
+    const byId = new Map(allPosts.map((p) => [p.id, p]));
+    const visibleComments = comments.filter((comment) => {
+      const post = comment.postId ? byId.get(comment.postId) : null;
+      return !post || canSeeAuthor(gate, post.posterId);
+    });
+
     if (sortBy === "createdAt") {
-      comments.sort((a, b) => a.createdAt - b.createdAt);
+      visibleComments.sort((a, b) => a.createdAt - b.createdAt);
     } else {
-      comments.sort((a, b) => b.createdAt - a.createdAt);
+      visibleComments.sort((a, b) => b.createdAt - a.createdAt);
     }
 
-    return comments.map((c) => commentToJSON(c.id, c));
+    return visibleComments.map((c) => commentToJSON(c.id, c));
   } catch (err) {
     console.log(err);
     return [];
@@ -884,11 +1447,12 @@ const createComment = async (comment, params, user) => {
 
     const newCommentRef = push(ref(db, `${P}/postComments/${postId}`));
     const now = Date.now();
+    const pseudo = await freshPseudo(user);
 
     await set(newCommentRef, {
       content: cleanContent,
       commenterId: user.userId,
-      commenterPseudo: user.username,
+      commenterPseudo: pseudo,
       parentId: parentId || null,
       postId,
       postTitle: rawPost.title,
@@ -917,7 +1481,10 @@ const createComment = async (comment, params, user) => {
         userId: user.userId,
         username: user.username,
       },
-      post: { _id: postId, title: rawPost.title },
+      post: {
+        _id: postId,
+        title: (rawPost.title || rawPost.content || "").slice(0, 80),
+      },
       parent: parentId || null,
       children: [],
       edited: false,
@@ -961,7 +1528,11 @@ const updateComment = async (commentId, user, data) => {
 
     const comment = snap.val();
 
-    if (comment.commenterId !== user.userId && !user.isAdmin) {
+    if (
+      comment.commenterId !== user.userId &&
+      !user.isAdmin &&
+      !(await isStaff(user.userId))
+    ) {
       return { error: "Not authorized to update comment" };
     }
 
@@ -1015,29 +1586,48 @@ const deleteComment = async (commentId, user) => {
 
     const comment = snap.val();
 
-    if (comment.commenterId !== user.userId && !user.isAdmin) {
+    const rawPost = await getRawPost(postId);
+    const canModerate =
+      user.isAdmin ||
+      (rawPost && rawPost.posterId === user.userId) ||
+      (await isStaff(user.userId));
+
+    if (comment.commenterId !== user.userId && !canModerate) {
       return { error: "Not authorized to delete comment" };
     }
 
     const rawComments = await getPostCommentRaws(postId);
-    const idsToDelete = collectDescendants(rawComments, commentId);
+    // A commenter may only cascade their own replies; post owners and staff
+    // may remove the whole thread. Leaving someone else's reply in place is
+    // better than a partial deletion that fails on the rules.
+    const idsToDelete = collectDescendants(rawComments, commentId).filter(
+      (id) =>
+        id === commentId ||
+        canModerate ||
+        (rawComments.find((c) => c.id === id) || {}).commenterId ===
+          user.userId
+    );
 
-    const removals = [];
+    // Delete everything in one multi-path update. The commentIndex rule
+    // reads commenterId from postComments, so deleting those entries
+    // concurrently could hit a permission error once the comment is gone.
+    // Updates evaluate rules against the pre-write state, making this atomic.
+    const removals = {};
     idsToDelete.forEach((id) => {
       const raw =
         rawComments.find((c) => c.id === id) ||
         (id === commentId ? { id, ...comment } : { id });
-      removals.push(remove(ref(db, `${P}/postComments/${postId}/${id}`)));
-      removals.push(remove(ref(db, `${P}/commentIndex/${id}`)));
+      removals[`${P}/postComments/${postId}/${id}`] = null;
+      removals[`${P}/commentIndex/${id}`] = null;
       if (raw.commenterId) {
-        removals.push(
-          remove(ref(db, `${P}/userPostComments/${raw.commenterId}/${id}`))
-        );
+        removals[`${P}/userPostComments/${raw.commenterId}/${id}`] = null;
       }
       // Free the RTDB-hosted images embedded in this comment
       deleteImagesInText(raw && raw.content);
     });
-    await Promise.all(removals);
+    if (Object.keys(removals).length) {
+      await update(ref(db), removals);
+    }
 
     // Recount remaining comments
     const remainingSnap = await get(ref(db, `${P}/postComments/${postId}`));
@@ -1062,6 +1652,9 @@ export {
   repostPost,
   unrepostPost,
   updatePost,
+  getEditHistory,
+  quotePost,
+  voteOnPoll,
   deletePost,
   getUserComments,
   getUserLikedPosts,
@@ -1074,4 +1667,13 @@ export {
   flushPendingLikes,
   getUserLikes,
   trackPostView,
+  hasReportedPost,
+  reportPost,
+  reportUser,
+  hasReportedUser,
+  getReports,
+  getUserReports,
+  dismissUserReport,
+  dismissReport,
+  dismissAllReportsForPost,
 };

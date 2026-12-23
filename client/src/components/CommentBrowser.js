@@ -2,11 +2,13 @@ import { Button, Card, Stack, Typography } from "@mui/material";
 import React, { useEffect, useState } from "react";
 import { getUserComments } from "../api/posts";
 import { isLoggedIn } from "../helpers/authHelper";
+import { useI18n } from "../helpers/i18n";
 import Comment from "./Comment";
 import SortBySelect from "./SortBySelect";
 import { CommentFeedSkeleton } from "./SkeletonLoader";
 
 const CommentBrowser = (props) => {
+  const { t } = useI18n();
   const [comments, setComments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(0);
@@ -52,8 +54,8 @@ const CommentBrowser = (props) => {
   };
 
   const sorts = {
-    "-createdAt": "Latest",
-    createdAt: "Earliest",
+    "-createdAt": t("comment.sortLatest"),
+    createdAt: t("comment.sortEarliest"),
   };
 
   return (
@@ -73,13 +75,13 @@ const CommentBrowser = (props) => {
           <Stack py={5} alignItems="center">
             <Typography variant="h5" color="text.secondary" gutterBottom>
               {comments.length > 0 ? (
-                <>All comments have been viewed</>
+                <>{t("comment.allViewed")}</>
               ) : (
-                <>No comments available</>
+                <>{t("comment.none")}</>
               )}
             </Typography>
             <Button variant="text" size="small" onClick={handleBackToTop}>
-              Back to top
+              {t("feed.backToTop")}
             </Button>
           </Stack>
         </>
