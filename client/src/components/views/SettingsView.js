@@ -45,7 +45,6 @@ import {
   Prohibit,
   UserGear,
   ChartLineUp,
-  Code as CodeIcon,
 } from "@phosphor-icons/react";
 import { ref, get } from "firebase/database";
 import { fetchProfile, isLoggedIn, logoutUser } from "../../helpers/authHelper";
@@ -74,8 +73,6 @@ import PrivacySettings from "../PrivacySettings";
 import ReferralSettings from "../ReferralSettings";
 import BusinessSettings from "../BusinessSettings";
 import BlockedAccountsSettings from "../BlockedAccountsSettings";
-import DeveloperSettings from "../DeveloperSettings";
-import { getTierForUid } from "../CertifiedBadge";
 import CreatorStats from "../CreatorStats";
 import UserAvatar from "../UserAvatar";
 import {
@@ -109,7 +106,6 @@ const CATEGORIES = [
   // Professional
   { id: "business", group: "professional", icon: Buildings },
   { id: "stats", group: "professional", icon: ChartLineUp },
-  { id: "developer", group: "professional", icon: CodeIcon },
   // Information
   { id: "legal", group: "information", icon: Scales },
 ];
@@ -172,26 +168,6 @@ const SettingsView = () => {
     setMotionPref(value);
   };
   const { check: botCheck } = useAntiBot();
-  // The developer program is in early access for certified accounts.
-  const [canUseDeveloper, setCanUseDeveloper] = useState(false);
-
-  useEffect(() => {
-    if (!user || !user.userId) {
-      setCanUseDeveloper(false);
-      return undefined;
-    }
-    let cancelled = false;
-    getTierForUid(user.userId)
-      .then((tier) => {
-        if (!cancelled) {
-          setCanUseDeveloper(tier === "verified" || tier === "business");
-        }
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [user && user.userId]);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
@@ -681,16 +657,6 @@ const SettingsView = () => {
       </Stack>
     ),
     blocked: <BlockedAccountsSettings />,
-    developer: canUseDeveloper ? (
-      <DeveloperSettings />
-    ) : (
-      <Section
-        title={t("settings.developer.label")}
-        description={t("settings.developer.desc")}
-      >
-        <Alert severity="info">{t("developer.locked")}</Alert>
-      </Section>
-    ),
     invites: <ReferralSettings />,
     business: user ? (
       <BusinessSettings user={user} />
@@ -800,11 +766,7 @@ const SettingsView = () => {
           >
             {t("settings.group." + group)}
           </Typography>
-          {CATEGORIES.filter(
-            (cat) =>
-              cat.group === group &&
-              (cat.id !== "developer" || canUseDeveloper)
-          ).map((cat) => {
+          {CATEGORIES.filter((cat) => cat.group === group).map((cat) => {
             const Icon = cat.icon;
             const active = cat.id === current.id;
             return (
