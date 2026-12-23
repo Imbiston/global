@@ -413,9 +413,9 @@ const CertifiedBadge = ({
     activeAffiliation.orgUid !== uid;
   const showSeal =
     !avatarOnly && !!effTier && !(isBusinessMember && effTier === "business");
-  const showLink =
-    !avatarOnly &&
-    (!!activeAffiliation || effTier === "business" || isGlobalAccount);
+  // The business link badge only marks a member linked to a business:
+  // a business account itself keeps only its gold badge.
+  const showLink = !avatarOnly && !!activeAffiliation;
 
   // "Since" is loaded lazily, only when a hover opens.
   useEffect(() => {
