@@ -38,7 +38,10 @@ const setMeta = (html, attribute, key, value) => {
   return html.replace("</head>", `${tag}</head>`);
 };
 
-const inject = (html, { title, description, url, image, type }) => {
+const inject = (
+  html,
+  { title, description, url, image, extraImages = [], type }
+) => {
   let out = html.replace(/<title>.*?<\/title>/, `<title>${esc(title)}</title>`);
   out = setMeta(out, "name", "description", description);
   out = setMeta(out, "property", "og:title", title);
@@ -49,7 +52,15 @@ const inject = (html, { title, description, url, image, type }) => {
   out = setMeta(out, "name", "twitter:title", title);
   out = setMeta(out, "name", "twitter:description", description);
   out = setMeta(out, "name", "twitter:image", image);
-  return out.replace("</head>", `<link rel="canonical" href="${esc(url)}"/></head>`);
+  // Open Graph accepts several images: platforms pick the first valid one.
+  const extras = extraImages
+    .filter((src) => src && src !== image)
+    .map((src) => `<meta property="og:image" content="${esc(src)}"/>`)
+    .join("");
+  return out.replace(
+    "</head>",
+    `${extras}<link rel="canonical" href="${esc(url)}"/></head>`
+  );
 };
 
 module.exports = async (req, res) => {
@@ -69,6 +80,7 @@ module.exports = async (req, res) => {
   let description =
     "Global - the social network: share posts, follow creators, chat with end-to-end encrypted messages and get certified.";
   let image = SITE + "/logo.png";
+  const extraImages = [];
   let type = "website";
   let url = SITE + "/";
 
@@ -101,28 +113,14 @@ module.exports = async (req, res) => {
         const pseudo = post.posterPseudo || "Global";
         // Title: pseudo (@pseudo)
         title = `${pseudo} (@${pseudo})`;
-        // Text without raw markdown; media markers are collected and put at
-        // the bottom of the post text.
-        const mediaMarkers = [];
-        let text = String(post.content || "")
-          .replace(/!\[[^\]]*\]\(([^)]*)\)/g, (m, src) => {
-            mediaMarkers.push(/\.gif(\?|$)/i.test(src) ? "[gif]" : "[image]");
-            return " ";
-          })
+        // Text without raw markdown (images are shown by the OG image).
+        const text = String(post.content || "")
+          .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
           .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-          .replace(/https?:\/\/\S+/g, (u) => {
-            if (/\.(png|jpe?g|gif|webp|mp4|mov|webm)(\?|$)/i.test(u)) {
-              mediaMarkers.push("[media]");
-              return " ";
-            }
-            return "";
-          })
+          .replace(/https?:\/\/\S+/g, "")
           .replace(/[#*_`>~|]/g, " ")
           .replace(/\s+/g, " ")
           .trim();
-        if (mediaMarkers.length) {
-          text = [text, mediaMarkers.join(" ")].filter(Boolean).join(" ");
-        }
         // Bottom line: the same numbers as the post buttons.
         const stats = [
           `❤ ${post.likeCount || 0}`,
@@ -132,10 +130,17 @@ module.exports = async (req, res) => {
         ].join(" · ");
         // Post text first, then the stats on their own line.
         description = ((text ? text + "\n" : "") + stats).slice(0, 190);
-        // Right-hand image: the avatar of the member who posted.
+
+        // OG images: the post's own image first, then the author's avatar.
+        const postImage = imageUrl(firstImage(post.content), SITE);
         const poster = await getJson("profils/" + post.posterId);
-        image =
-          imageUrl(poster && poster.avatarUrl, SITE) || SITE + "/logo.png";
+        const avatar = imageUrl(poster && poster.avatarUrl, SITE);
+        if (postImage) {
+          image = postImage;
+          if (avatar) extraImages.push(avatar);
+        } else {
+          image = avatar || SITE + "/logo.png";
+        }
         type = "article";
       }
     }
@@ -155,7 +160,7 @@ module.exports = async (req, res) => {
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.setHeader("Cache-Control", "public, max-age=60, s-maxage=300");
     res.status(200).send(
-      inject(html, { title, description, url, image, type })
+      inject(html, { title, description, url, image, extraImages, type })
     );
   } catch (e) {
     res.setHeader("Cache-Control", "no-store");
