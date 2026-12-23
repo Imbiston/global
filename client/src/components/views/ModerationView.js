@@ -34,6 +34,7 @@ import {
   getPost,
   getReports,
   getUserReports,
+  setReportStatus,
 } from "../../api/posts";
 import {
   getCertificationRequestsList,
@@ -42,6 +43,8 @@ import {
   setCertificationDirect,
   setUserBan,
   setUserSuspension,
+  warnUser,
+  setUserRestriction,
 } from "../../api/users";
 import { isLoggedIn, isStaff } from "../../helpers/authHelper";
 import { useI18n } from "../../helpers/i18n";
@@ -55,6 +58,7 @@ import CertRequestCard from "../CertRequestCard";
 import ModerationAppeals from "../ModerationAppeals";
 import ModerationAuditLog from "../ModerationAuditLog";
 import ModerationSpam from "../ModerationSpam";
+import ModerationSupport from "../ModerationSupport";
 import { withModFallback } from "../moderationI18n";
 
 const CATEGORIES = [
@@ -63,6 +67,7 @@ const CATEGORIES = [
   { key: "users", labelKey: "mod.tab.users" },
   { key: "certs", labelKey: "mod.tab.certs" },
   { key: "appeals", labelKey: "mod.tab.appeals" },
+  { key: "support", labelKey: "mod.tab.support" },
   { key: "audit", labelKey: "mod.tab.audit" },
 ];
 
@@ -223,7 +228,10 @@ const ModerationView = () => {
     const res = await dismissAllReportsForPost(postId, user);
     setBusy("");
     if (res.error) setError(res.error);
-    else await loadReports();
+    else {
+      await logStaffAction({ action: "dismiss_all_reports", targetUid: "", detail: postId });
+      await loadReports();
+    }
   };
 
   const handleDeletePost = async (postId, targetUid = "") => {
@@ -333,6 +341,43 @@ const ModerationView = () => {
       });
       invalidateAvatarCache(userResult.username);
       await refreshUser();
+    }
+  };
+
+  const handleRestrict = async () => {
+    if (!userResult) return;
+    const hoursRaw = window.prompt(mt("mod.user.restrictPrompt"), "24");
+    if (hoursRaw === null) return;
+    const hours = Number(hoursRaw);
+    if (!Number.isFinite(hours) || hours <= 0) { setError(mt("mod.user.restrictInvalid")); return; }
+    const reason = window.prompt(mt("mod.user.restrictReasonPrompt"), "") || "";
+    const until = Date.now() + Math.round(hours * 60 * 60 * 1000);
+    setBusy("user-action");
+    const res = await setUserRestriction(user, userResult._id, until, reason);
+    setBusy("");
+    if (res.error) setError(res.error);
+    else {
+      flash(mt("mod.user.restricted"));
+      await logStaffAction({ action: "restrict", targetUid: userResult._id, detail: hours+"h "+reason });
+      await refreshUser();
+    }
+  };
+
+  const handleWarn = async () => {
+    if (!userResult) return;
+    const reason = window.prompt(mt("mod.user.warnReasonPrompt"), "") || "";
+    if (reason === null) return;
+    setBusy("user-action");
+    const res = await warnUser(user, userResult._id, reason);
+    setBusy("");
+    if (res.error) setError(res.error);
+    else {
+      flash(mt("mod.user.warned"));
+      await logStaffAction({
+        action: "warn",
+        targetUid: userResult._id,
+        detail: reason,
+      });
     }
   };
 
@@ -936,6 +981,23 @@ const ModerationView = () => {
                         <Button
                           size="small"
                           variant="outlined"
+                          color="info"
+                          disabled={busy === "user-action"}
+                          onClick={handleWarn}
+                        >
+                          {mt("mod.user.warn")}
+                        </Button>
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          disabled={busy === "user-action"}
+                          onClick={handleRestrict}
+                        >
+                          {mt("mod.user.restrict")}
+                        </Button>
+                        <Button
+                          size="small"
+                          variant="outlined"
                           startIcon={<SealCheck size={16} />}
                           disabled={busy === "user-action"}
                           onClick={() => handleGrantCert("plus")}
@@ -1018,6 +1080,11 @@ const ModerationView = () => {
                 onError={setError}
                 logAction={logStaffAction}
               />
+            )}
+
+            {/* ----------------------------- Support */}
+            {category === "support" && (
+              <ModerationSupport user={user} onNotice={flash} onError={setError} logAction={logStaffAction} />
             )}
 
             {/* ----------------------------- Journal d'audit */}

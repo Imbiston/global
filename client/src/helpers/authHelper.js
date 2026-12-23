@@ -5,6 +5,7 @@ import { auth, db } from "../firebase";
 import { ensureMyKeyPair } from "./e2e";
 import { normalizePrivacy } from "./privacy";
 import { cacheTranslationLang } from "./translationPrefs";
+import { logSecurityEvent } from "../api/securityLog";
 
 export const filter = new Filter({ placeHolder: "X" });
 
@@ -61,6 +62,8 @@ const logoutUser = async () => {
   const stored = isLoggedIn();
   localStorage.removeItem(USER_KEY);
   if (stored && stored.userId) {
+    // Log before clearing session (best effort).
+    logSecurityEvent(stored.userId, "logout").catch(() => {});
     // Only publish an offline/last-seen update when the member allows
     // activity sharing (otherwise logging out would leak their last seen).
     try {

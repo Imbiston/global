@@ -128,6 +128,36 @@ const sendBotNotice = async (uid, text) => {
   }
 };
 
+// Moderation sanction notice delivered by the official bot. Includes the
+// action, optional reason/duration and a link to the appeal page.
+const notifyModerationAction = async (uid, { action, reason, duration } = {}) => {
+  if (!uid) return;
+  const labels = {
+    warn: "Avertissement / Warning",
+    suspend: "Suspension",
+    unsuspend: "Suspension lev?e / Suspension lifted",
+    ban: "Bannissement / Ban",
+    unban: "Bannissement lev? / Ban lifted",
+    restrict: "Restriction temporaire / Temporary restriction",
+    unrestrict: "Restriction lev?e / Restriction lifted",
+  };
+  const label = labels[action] || action || "Mod?ration";
+  const lines = [`[Mod?ration] ${label}`];
+  if (reason) lines.push(`Motif / Reason: ${String(reason).slice(0, 200)}`);
+  if (duration) lines.push(`Dur?e / Duration: ${duration}`);
+  lines.push(`Contester / Appeal: /@${""}`); // replaced below
+  // Resolve pseudo for a friendly appeal link; fall back to uid.
+  let appealLink = `/@${uid}`;
+  try {
+    const snap = await get(ref(db, `profils/${uid}/pseudo`));
+    if (snap.exists() && snap.val()) appealLink = `/@${snap.val()}`;
+  } catch (e) {
+    // ignore
+  }
+  lines[lines.length - 1] = `Contester / Appeal: ${appealLink}`;
+  await sendBotNotice(uid, lines.join("\n"));
+};
+
 // Global Plus / Gold (certification) application: stored under
 // postit/certificationRequests/{uid}; staff reviews and grants the badge.
 // `extra` carries the Gold motive + proofs ({reason, proofs}).
@@ -426,8 +456,14 @@ const moderateAccount = async (user, targetUid, fields) => {
 
 // Suspended: the account can still sign in, but its content (posts,
 // comments, avatar, banner, bio...) is hidden from everyone except staff.
-const setUserSuspension = async (user, targetUid, suspended, reason = "") =>
-  moderateAccount(
+const setUserSuspension = async (
+  user,
+  targetUid,
+  suspended,
+  reason = "",
+  options = {}
+) => {
+  const res = await moderateAccount(
     user,
     targetUid,
     suspended
@@ -438,10 +474,24 @@ const setUserSuspension = async (user, targetUid, suspended, reason = "") =>
         }
       : { suspended: false, suspendedAt: null, suspendedReason: null }
   );
+  if (res && res.success && options.notify !== false) {
+    await notifyModerationAction(targetUid, {
+      action: suspended ? "suspend" : "unsuspend",
+      reason: String(reason || "").slice(0, 200),
+    }).catch(() => {});
+  }
+  return res;
+};
 
 // Banned: same hiding, plus the account cannot create content anymore.
-const setUserBan = async (user, targetUid, banned, reason = "") =>
-  moderateAccount(
+const setUserBan = async (
+  user,
+  targetUid,
+  banned,
+  reason = "",
+  options = {}
+) => {
+  const res = await moderateAccount(
     user,
     targetUid,
     banned
@@ -452,6 +502,59 @@ const setUserBan = async (user, targetUid, banned, reason = "") =>
         }
       : { banned: false, bannedAt: null, bannedReason: null }
   );
+  if (res && res.success && options.notify !== false) {
+    await notifyModerationAction(targetUid, {
+      action: banned ? "ban" : "unban",
+      reason: String(reason || "").slice(0, 200),
+    }).catch(() => {});
+  }
+  return res;
+};
+
+// Temporary restriction: blocks posting/commenting until timestamp (rules enforce).
+const setUserRestriction = async (user, targetUid, untilMs, reason = "", options = {}) => {
+  const res = await moderateAccount(
+    user,
+    targetUid,
+    untilMs
+      ? {
+          until: Number(untilMs),
+          restrictedAt: Date.now(),
+          restrictedReason: String(reason || "").slice(0, 200),
+        }
+      : { until: null, restrictedAt: null, restrictedReason: null }
+  );
+  if (res && res.success && options.notify !== false) {
+    const duration = untilMs ? new Date(untilMs).toLocaleString() : "";
+    await notifyModerationAction(targetUid, {
+      action: untilMs ? "restrict" : "unrestrict",
+      reason: String(reason || "").slice(0, 200),
+      duration,
+    }).catch(() => {});
+  }
+  return res;
+};
+
+// Warning (avertissement): no status change, just a formal bot notice.
+const warnUser = async (user, targetUid, reason = "", options = {}) => {
+  try {
+    const uid = user && (user.userId || user._id);
+    if (!uid || !targetUid) return { error: "Missing data" };
+    if (!(await isStaff(uid)) && !user.isAdmin) {
+      return { error: "Not authorized" };
+    }
+    if (options.notify !== false) {
+      await notifyModerationAction(targetUid, {
+        action: "warn",
+        reason: String(reason || "").slice(0, 200),
+      });
+    }
+    return { success: true };
+  } catch (err) {
+    console.log(err);
+    return { error: err.message };
+  }
+};
 
 const getCertificationRequestsList = async (user) => {
   try {
@@ -926,6 +1029,7 @@ const login = async (user) => {
       return { error: "User profile not found" };
     }
 
+    await logSecurityEvent(cred.user.uid, "login");
     return buildSessionUser(cred.user, profile);
   } catch (err) {
     console.log(err);
@@ -1013,6 +1117,7 @@ const loginWithGoogle = async () => {
 
     const sessionUser = buildSessionUser(authUser, profile);
     loginUser(sessionUser);
+    await logSecurityEvent(uid, "login");
     return { ...sessionUser, onboarded: profile.onboarded === true };
   } catch (err) {
     if (
@@ -1656,4 +1761,7 @@ export {
   getSubscriptionTier,
   setUserSuspension,
   setUserBan,
+  warnUser,
+  notifyModerationAction,
+  setUserRestriction,
 };

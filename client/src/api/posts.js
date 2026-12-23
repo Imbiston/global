@@ -1200,6 +1200,26 @@ const dismissUserReport = async (targetUid, reportUid, user) => {
   }
 };
 
+const setReportStatus = async (postId, reportUid, user, status, action = "") => {
+  try {
+    if (!user || !user.userId) return { error: "Not authorized" };
+    const staffOk = user.isAdmin || (await isStaff(user.userId));
+    if (!staffOk) return { error: "Not authorized" };
+    const allowed = ["pending", "reviewed", "resolved", "rejected"];
+    if (!allowed.includes(status)) return { error: "Invalid status" };
+    await update(ref(db, `${P}/postReports/${postId}/${reportUid}`), {
+      status,
+      action: String(action || "").slice(0, 64),
+      reviewedBy: user.userId,
+      reviewedAt: Date.now(),
+    });
+    return { success: true };
+  } catch (err) {
+    console.log(err);
+    return { error: err.message };
+  }
+};
+
 const dismissReport = async (postId, reportUid, user) => {
   try {
     if (!user || !user.userId) return { error: "Not authorized" };
@@ -1675,5 +1695,6 @@ export {
   getUserReports,
   dismissUserReport,
   dismissReport,
+  setReportStatus,
   dismissAllReportsForPost,
 };

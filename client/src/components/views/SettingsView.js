@@ -73,6 +73,7 @@ import PrivacySettings from "../PrivacySettings";
 import ReferralSettings from "../ReferralSettings";
 import BusinessSettings from "../BusinessSettings";
 import BlockedAccountsSettings from "../BlockedAccountsSettings";
+import SecurityLogSettings from "../SecurityLogSettings";
 import CreatorStats from "../CreatorStats";
 import UserAvatar from "../UserAvatar";
 import {
@@ -385,6 +386,8 @@ const SettingsView = () => {
     { to: "/terms", label: t("settings.legalTerms") },
     { to: "/cookies", label: t("settings.legalCookies") },
     { to: "/legal", label: t("settings.legalNotice") },
+    { to: "/moderation-rules", label: lang === "fr" ? "R?gles de mod?ration" : "Moderation rules" },
+    { to: "/help", label: lang === "fr" ? "Centre d'assistance" : "Help Center" },
     { to: "/wiki", label: t("wiki.link") },
   ];
 
@@ -610,6 +613,7 @@ const SettingsView = () => {
     privacy: <PrivacySettings />,
     security: (
       <Stack spacing={0}>
+        <SecurityLogSettings />
         <Section
           title={t("settings.backupKeys")}
           description={t("settings.backupKeysDesc")}
