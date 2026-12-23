@@ -69,13 +69,26 @@ const UpdateNotifier = () => {
           cornerShape: "squircle",
           px: 2,
           alignItems: "center",
+          // Text and icon on the same vertical line.
+          "& .MuiAlert-message": {
+            display: "flex",
+            alignItems: "center",
+          },
         }}
         action={
           <Button
             color="inherit"
             size="small"
             onClick={() => window.location.reload()}
-            sx={{ fontWeight: 700 }}
+            sx={{
+              fontWeight: 700,
+              alignSelf: "center",
+              minHeight: 0,
+              py: 0.25,
+              px: 1.5,
+              ml: 1,
+              lineHeight: 1.2,
+            }}
           >
             {t("update.reload")}
           </Button>
