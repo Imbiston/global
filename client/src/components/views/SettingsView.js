@@ -385,6 +385,7 @@ const SettingsView = () => {
     { to: "/terms", label: t("settings.legalTerms") },
     { to: "/cookies", label: t("settings.legalCookies") },
     { to: "/legal", label: t("settings.legalNotice") },
+    { to: "/wiki", label: t("wiki.link") },
   ];
 
   const content = {

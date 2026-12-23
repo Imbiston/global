@@ -49,6 +49,7 @@ const Footer = () => {
             <RouterLink to="/terms">{t("footer.terms")}</RouterLink>
             <RouterLink to="/cookies">{t("footer.cookies")}</RouterLink>
             <RouterLink to="/legal">{t("footer.legal")}</RouterLink>
+            <RouterLink to="/wiki">{t("wiki.link")}</RouterLink>
           </Stack>
         </Stack>
       </Card>
