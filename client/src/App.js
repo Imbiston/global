@@ -17,6 +17,7 @@ import ExploreView from "./components/views/ExploreView";
 import PrivateRoute from "./components/PrivateRoute";
 import Loading from "./components/Loading";
 import CookieConsent from "./components/CookieConsent";
+import UpdateNotifier from "./components/UpdateNotifier";
 import EmailVerificationGate from "./components/EmailVerificationGate";
 import OnboardingDialog from "./components/OnboardingDialog";
 import ExternalLinkGuard from "./components/ExternalLinkGuard";
@@ -334,6 +335,7 @@ function App() {
         </ErrorBoundary>
         <ExternalLinkGuard />
         <CookieConsent />
+        <UpdateNotifier />
         <OnboardingDialog />
       </BrowserRouter>
     </ThemeProvider>

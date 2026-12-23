@@ -1,0 +1,83 @@
+import { Alert, Button, Snackbar } from "@mui/material";
+import React, { useEffect, useState } from "react";
+import { useI18n } from "../helpers/i18n";
+
+// Tells the visitor when a newer version of the site has been deployed.
+// The running bundle is compared with the deployed asset manifest; a reload
+// then loads the new version (a hard reload bypasses the cache if needed).
+const currentBundlePath = () => {
+  const script = document.querySelector('script[src*="/static/js/main."]');
+  if (!script) return "";
+  try {
+    return new URL(script.getAttribute("src"), window.location.origin).pathname;
+  } catch (e) {
+    return "";
+  }
+};
+
+const UpdateNotifier = () => {
+  const { t } = useI18n();
+  const [outdated, setOutdated] = useState(false);
+
+  useEffect(() => {
+    const mine = currentBundlePath();
+    if (!mine) return undefined;
+    let cancelled = false;
+
+    const check = async () => {
+      try {
+        // never from the cache: we want the deployed manifest
+        const res = await fetch("/asset-manifest.json", { cache: "no-store" });
+        if (!res.ok) return;
+        const manifest = await res.json();
+        const main = manifest && manifest.files && manifest.files["main.js"];
+        if (!main || cancelled) return;
+        const latest = new URL(main, window.location.origin).pathname;
+        if (latest !== mine) setOutdated(true);
+      } catch (e) {
+        // offline or blocked: just retry later
+      }
+    };
+
+    check();
+    const timer = setInterval(check, 60 * 1000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") check();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", check);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", check);
+    };
+  }, []);
+
+  return (
+    <Snackbar
+      open={outdated}
+      anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+      sx={{ mb: { xs: 9, lg: 2 } }}
+    >
+      <Alert
+        severity="info"
+        variant="filled"
+        action={
+          <Button
+            color="inherit"
+            size="small"
+            onClick={() => window.location.reload()}
+            sx={{ fontWeight: 700 }}
+          >
+            {t("update.reload")}
+          </Button>
+        }
+      >
+        {t("update.available")}
+      </Alert>
+    </Snackbar>
+  );
+};
+
+export default UpdateNotifier;
