@@ -98,12 +98,35 @@ module.exports = async (req, res) => {
       url = `${SITE}/p/${postId}`;
       const post = await getJson("postit/posts/" + encodeURIComponent(postId));
       if (post) {
-        const text = textOf(post.content);
-        title = text
-          ? text.slice(0, 60)
-          : `Post de @${post.posterPseudo || "Global"}`;
-        description = (text || "Publication sur Global.").slice(0, 160);
-        image = imageUrl(firstImage(post.content), SITE) || SITE + "/logo.png";
+        const pseudo = post.posterPseudo || "Global";
+        // Title: pseudo (@pseudo)
+        title = `${pseudo} (@${pseudo})`;
+        // Text with media markers instead of raw markdown.
+        let text = String(post.content || "")
+          .replace(/!\[[^\]]*\]\(([^)]*)\)/g, (m, src) =>
+            /\.gif(\?|$)/i.test(src) ? " [gif] " : " [image] "
+          )
+          .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+          .replace(/https?:\/\/\S+/g, (u) =>
+            /\.(png|jpe?g|gif|webp|mp4|mov|webm)(\?|$)/i.test(u)
+              ? " [media] "
+              : ""
+          )
+          .replace(/[#*_`>~|]/g, " ")
+          .replace(/\s+/g, " ")
+          .trim();
+        // Bottom line: the same numbers as the post buttons.
+        const stats = [
+          `❤ ${post.likeCount || 0}`,
+          `👁 ${post.viewCount || 0}`,
+          `🔁 ${post.repostCount || 0}`,
+          `💬 ${post.commentCount || 0}`,
+        ].join(" · ");
+        description = ((text ? text + " - " : "") + stats).slice(0, 190);
+        // Right-hand image: the avatar of the member who posted.
+        const poster = await getJson("profils/" + post.posterId);
+        image =
+          imageUrl(poster && poster.avatarUrl, SITE) || SITE + "/logo.png";
         type = "article";
       }
     }

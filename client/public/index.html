@@ -194,6 +194,17 @@
     <script>
       (function () {
         try {
+          // The server already injected a specific preview (Vercel function):
+          // keep it. Only the default static title needs the client fallback.
+          var existingOg = document.head.querySelector(
+            'meta[property="og:title"]'
+          );
+          if (
+            existingOg &&
+            existingOg.getAttribute("content") !== "Global - Social network"
+          ) {
+            return;
+          }
           var path = decodeURIComponent(location.pathname || "/");
           var base =
             "https://wouaff-default-rtdb.europe-west1.firebasedatabase.app";
