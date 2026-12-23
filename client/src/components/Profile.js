@@ -22,6 +22,7 @@ import GlobalQrCode from "./GlobalQrCode";
 import { isLoggedIn, isOfficialUsername } from "../helpers/authHelper";
 import { useResolvedImage } from "../hooks/useResolvedImage";
 import ImageLightbox from "./ImageLightbox";
+import ReportDialog, { formatReportReason } from "./ReportDialog";
 import { useI18n } from "../helpers/i18n";
 import { blockUser, unblockUser } from "../helpers/blocks";
 import { reportUser, hasReportedUser } from "../api/posts";
@@ -53,6 +54,8 @@ const Profile = (props) => {
   const [avatarTier, setAvatarTier] = useState(null);
   const [businessAffiliation, setBusinessAffiliation] = useState(null);
   const [qrOpen, setQrOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportBusy, setReportBusy] = useState(false);
   const [qrUrl, setQrUrl] = useState("");
   const [menuAnchor, setMenuAnchor] = useState(null);
   const [reportedUser, setReportedUser] = useState(false);
@@ -119,13 +122,29 @@ const Profile = (props) => {
     setQrOpen(true);
   };
 
-  const handleReportUser = async () => {
+  const handleReportUser = () => {
     setMenuAnchor(null);
     if (!currentUser || !user) return;
-    const res = await reportUser(user, currentUser);
+    setReportOpen(true);
+  };
+
+  const submitUserReport = async (reasonKey, details) => {
+    if (!currentUser || !user || reportBusy) return;
+    setReportBusy(true);
+    const res = await reportUser(
+      user,
+      currentUser,
+      formatReportReason(reasonKey, details)
+    );
+    setReportBusy(false);
+    setReportOpen(false);
     if (res && (res.success || res.error === "already_reported")) {
       setReportedUser(true);
-      setSnack(res.error === "already_reported" ? t("profile.alreadyReported") : t("profile.reportSent"));
+      setSnack(
+        res.error === "already_reported"
+          ? t("profile.alreadyReported")
+          : t("profile.reportSent")
+      );
     } else {
       setSnack(t("profile.reportError"));
     }
@@ -429,6 +448,14 @@ const Profile = (props) => {
         onClose={() => setAvatarOpen(false)}
         urls={resolvedAvatar ? [resolvedAvatar] : []}
         startIndex={0}
+      />
+
+      <ReportDialog
+        open={reportOpen}
+        target={`@${(user && user.username) || "user"}`}
+        onClose={() => setReportOpen(false)}
+        onConfirm={submitUserReport}
+        busy={reportBusy}
       />
 
       <Snackbar open={!!snack} autoHideDuration={2500} onClose={() => setSnack("")}>

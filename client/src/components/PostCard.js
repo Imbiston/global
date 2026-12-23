@@ -74,6 +74,7 @@ import { notifyUser } from "../api/notifications";
 import { isPostSaved, toggleSaved } from "../api/saved";
 import { useI18n } from "../helpers/i18n";
 import CountUp from "./CountUp";
+import ReportDialog, { formatReportReason } from "./ReportDialog";
 import { detectLanguage, translateText } from "../api/translate";
 import {
   getTopPostIds,
@@ -174,6 +175,9 @@ const PostCard = (props) => {
   const [weeklyHighlight, setWeeklyHighlight] = useState(false);
   // Hidden after a "not interested" feedback.
   const [hiddenByFeedback, setHiddenByFeedback] = useState(false);
+  // Report dialog (categorized reason).
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportBusy, setReportBusy] = useState(false);
 
   const runTranslation = async () => {
     // Media (images, GIFs, videos…) is never sent to the translator.
@@ -451,14 +455,26 @@ const PostCard = (props) => {
     }
   };
 
-  const handleReport = async () => {
+  const handleReport = () => {
     setMenuAnchor(null);
     setMenuPos(null);
     if (!user) {
       navigate("/login");
       return;
     }
-    const data = await reportPost(post, user);
+    setReportOpen(true);
+  };
+
+  const submitReport = async (reasonKey, details) => {
+    if (!user || reportBusy) return;
+    setReportBusy(true);
+    const data = await reportPost(
+      post,
+      user,
+      formatReportReason(reasonKey, details)
+    );
+    setReportBusy(false);
+    setReportOpen(false);
     if (data && data.error === "already_reported") {
       setReported(true);
       setReportSent(true);
@@ -995,6 +1011,13 @@ const PostCard = (props) => {
                         </>
                       )}
                     </Menu>
+                    <ReportDialog
+                      open={reportOpen}
+                      target={`@${poster.username || "user"}`}
+                      onClose={() => setReportOpen(false)}
+                      onConfirm={submitReport}
+                      busy={reportBusy}
+                    />
                   </>
                 )}
               </Box>
