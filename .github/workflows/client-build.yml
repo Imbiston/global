@@ -1,0 +1,26 @@
+name: client-build
+
+# Builds the React client on Linux (same kind of machine as Vercel) so any
+# build error is caught and shown in the Actions log before deploying.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Build
+        run: CI=false npm run build
