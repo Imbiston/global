@@ -201,10 +201,13 @@ const buildTheme = (mode = "light") =>
     MuiMenu: {
       styleOverrides: {
         paper: ({ theme }) => ({
-          borderRadius: 2,
+          // Same pill radius as the buttons.
+          borderRadius: 999,
           cornerShape: "squircle",
           border: "1px solid",
           borderColor: theme.palette.divider,
+          paddingLeft: 4,
+          paddingRight: 4,
         }),
       },
     },
@@ -234,10 +237,12 @@ const buildTheme = (mode = "light") =>
     MuiPopover: {
       styleOverrides: {
         paper: ({ theme }) => ({
-          borderRadius: 2,
+          borderRadius: 999,
           cornerShape: "squircle",
           border: "1px solid",
           borderColor: theme.palette.divider,
+          paddingLeft: 4,
+          paddingRight: 4,
         }),
       },
     },
