@@ -274,8 +274,8 @@
         "$targetUid": {
           "$uid": {
             ".read": "auth != null && (auth.uid === $uid || root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2')",
-            ".write": "auth != null && auth.uid === $uid",
-            ".validate": "newData.hasChildren(['targetUid','reporterUid','createdAt']) && newData.child('reporterUid').val() === $uid && newData.child('targetUid').val() === $targetUid && newData.child('createdAt').isNumber() && (!newData.child('reason').exists() || (newData.child('reason').isString() && newData.child('reason').val().length <= 200)) && (!newData.child('reporter').exists() || (newData.child('reporter').isString() && newData.child('reporter').val().length <= 60)) && (!newData.child('targetUsername').exists() || (newData.child('targetUsername').isString() && newData.child('targetUsername').val().length <= 60))"
+            ".write": "auth != null && ((auth.uid === $uid && !data.exists()) || (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2'))",
+            ".validate": "!newData.exists() || (newData.hasChildren(['targetUid','reporterUid','createdAt']) && newData.child('reporterUid').val() === $uid && newData.child('targetUid').val() === $targetUid && newData.child('createdAt').isNumber() && (!newData.child('reason').exists() || (newData.child('reason').isString() && newData.child('reason').val().length <= 200)) && (!newData.child('reporter').exists() || (newData.child('reporter').isString() && newData.child('reporter').val().length <= 60)) && (!newData.child('targetUsername').exists() || (newData.child('targetUsername').isString() && newData.child('targetUsername').val().length <= 60)))"
           }
         }
       },
@@ -556,9 +556,15 @@
         ".read": "auth != null && (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2')",
         "$uid": {
           ".read": "auth != null && (auth.uid === $uid || root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2')",
-          ".write": "auth != null && (auth.uid === $uid || root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2')",
           "$ticketId": {
-            ".validate": "!newData.exists() || (newData.hasChildren(['subject','category','message','createdAt','status']) && newData.child('subject').isString() && newData.child('subject').val().length <= 120 && newData.child('category').isString() && newData.child('category').val().length <= 40 && newData.child('message').isString() && newData.child('message').val().length <= 2000 && newData.child('createdAt').isNumber() && newData.child('status').isString() && (newData.child('status').val() === 'open' || newData.child('status').val() === 'pending' || newData.child('status').val() === 'resolved') && (!newData.child('uid').exists() || (newData.child('uid').isString() && newData.child('uid').val().length <= 128)) && (!newData.child('username').exists() || (newData.child('username').isString() && newData.child('username').val().length <= 60)) && (!newData.child('updatedAt').exists() || newData.child('updatedAt').isNumber()) && (!newData.child('updatedBy').exists() || (newData.child('updatedBy').isString() && newData.child('updatedBy').val().length <= 128)))"
+            ".write": "auth != null && ((auth.uid === $uid && !data.exists()) || (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2'))",
+            ".validate": "!newData.exists() || (newData.hasChildren(['subject','category','message','createdAt','status']) && newData.child('subject').isString() && newData.child('subject').val().length <= 120 && newData.child('category').isString() && newData.child('category').val().length <= 40 && newData.child('message').isString() && newData.child('message').val().length <= 2000 && newData.child('createdAt').isNumber() && newData.child('status').isString() && (newData.child('status').val() === 'open' || newData.child('status').val() === 'pending' || newData.child('status').val() === 'resolved') && (!newData.child('uid').exists() || (newData.child('uid').isString() && newData.child('uid').val().length <= 128)) && (!newData.child('username').exists() || (newData.child('username').isString() && newData.child('username').val().length <= 60)) && (!newData.child('updatedAt').exists() || newData.child('updatedAt').isNumber()) && (!newData.child('updatedBy').exists() || (newData.child('updatedBy').isString() && newData.child('updatedBy').val().length <= 128)))",
+            "replies": {
+              "$replyId": {
+                ".write": "auth != null && (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2')",
+                ".validate": "!newData.exists() || (newData.hasChildren(['message','at','by','staff']) && newData.child('message').isString() && newData.child('message').val().length <= 2000 && newData.child('at').isNumber() && newData.child('by').isString() && newData.child('by').val().length <= 128 && newData.child('staff').isBoolean() && (!newData.child('byName').exists() || (newData.child('byName').isString() && newData.child('byName').val().length <= 60)))"
+              }
+            }
           }
         }
       },
