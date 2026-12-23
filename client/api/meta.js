@@ -122,7 +122,8 @@ module.exports = async (req, res) => {
           `🔁 ${post.repostCount || 0}`,
           `💬 ${post.commentCount || 0}`,
         ].join(" · ");
-        description = ((text ? text + " - " : "") + stats).slice(0, 190);
+        // Post text first, then the stats on their own line.
+        description = ((text ? text + "\n" : "") + stats).slice(0, 190);
         // Right-hand image: the avatar of the member who posted.
         const poster = await getJson("profils/" + post.posterId);
         image =
