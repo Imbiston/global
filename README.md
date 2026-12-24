@@ -117,6 +117,23 @@ firebase deploy --only database,hosting --project wouaff
 
 ---
 
+## 📁 Structure du dépôt
+
+```text
+.
+├── client/            # Application React (src/, public/, api/ Vercel Functions)
+├── functions/         # Cloud Functions Firebase
+├── scripts/           # SEO, build inline, push Apps Script, maintenance
+├── cloudflare/        # Worker de protection edge
+├── admin/             # Outils d'administration locaux (identifiants hors Git)
+├── docs/              # Documentation & visuels README (docs/assets/)
+├── database.rules.json# Règles Realtime Database (source de vérité)
+├── firebase.json      # Configuration Hosting / Database / Functions
+└── soon.html          # Page autonome « bientôt disponible »
+```
+
+---
+
 ## 📚 Documentation
 
 <details>
@@ -125,11 +142,14 @@ firebase deploy --only database,hosting --project wouaff
 | Document | Contenu |
 | --- | --- |
 | [`docs/PUBLIC-API.md`](docs/PUBLIC-API.md) | API v1, limites et feuille de route bots |
-| [`docs/SECURITY-MODERATION-PLAN.md`](docs/SECURITY-MODERATION-PLAN.md) | Audit des systèmes de sécurité & modération |
+| [`docs/SECURITY-MODERATION-PLAN.md`](docs/SECURITY-MODERATION-PLAN.md) | État et chantiers restants sécurité & modération |
+| [`docs/LAST-AUDIT-SUMMARY.md`](docs/LAST-AUDIT-SUMMARY.md) | Synthèse du dernier audit |
+| [`docs/AUDIT-REPORT.md`](docs/AUDIT-REPORT.md) | Rapport d'audit détaillé |
 | [`docs/MODERATION-RUNBOOK.md`](docs/MODERATION-RUNBOOK.md) | Procédure pour l'équipe de modération |
 | [`docs/RECOMMENDATION-ENGINE.md`](docs/RECOMMENDATION-ENGINE.md) | Algorithme de suggestions et profils similaires |
-| [`docs/SIGN-IN-WITH-GLOBAL.md`](docs/SIGN-IN-WITH-GLOBAL.md) | Intégration « Se connecter avec Global » |
 | [`docs/LAUNCH_READINESS.md`](docs/LAUNCH_READINESS.md) | État de préparation, capacité et limites connues |
+| [`docs/LAUNCH-CHECKLIST-24.md`](docs/LAUNCH-CHECKLIST-24.md) | Checklist de lancement |
+| [`docs/APPS_SCRIPT_PUSH.md`](docs/APPS_SCRIPT_PUSH.md) | Envoi des notifications push via Apps Script |
 | [`docs/STATIC-HOSTING.md`](docs/STATIC-HOSTING.md) | Hébergement statique |
 | [`docs/CLOUDFLARE_SETUP.md`](docs/CLOUDFLARE_SETUP.md) | Configuration Cloudflare |
 | [`SECURITY.md`](SECURITY.md) | Politique de divulgation responsable & `security.txt` |

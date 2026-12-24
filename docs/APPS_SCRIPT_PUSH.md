@@ -15,7 +15,7 @@ account Firebase que le projet possède déjà.
 
 1. Va sur **https://script.google.com** → **Nouveau projet**.
 2. Remplace tout le contenu de `Code.gs` par le contenu de
-   `tools/apps-script-push.js`.
+   `scripts/apps-script-push.js`.
 3. Menu **Paramètres du projet** (icône engrenage) → **Propriétés du script** →
    ajoute deux propriétés :
    - `SERVICE_ACCOUNT_JSON` : colle **tout** le contenu de

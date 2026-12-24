@@ -7,7 +7,7 @@
  *   3. sends a web push per device through FCM HTTP v1
  *   4. prunes tokens that FCM reports as invalid
  *
- * Setup: tools/APPS_SCRIPT_PUSH.md
+ * Setup: docs/APPS_SCRIPT_PUSH.md
  */
 
 const PROPS = PropertiesService.getScriptProperties();
