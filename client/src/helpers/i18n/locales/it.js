@@ -24,7 +24,7 @@ const it = {
   "nav.notifications": "Notifiche",
   "nav.saved": "Salvati",
   "nav.following": "Seguiti",
-  "nav.plus": "global-plus",
+  "nav.plus": "Global Plus",
   "nav.settings": "Impostazioni",
   "nav.profile": "Profilo",
   "nav.moderation": "Moderazione",
