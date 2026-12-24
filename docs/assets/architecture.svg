@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 240" width="1200" height="240" role="img" aria-label="Architecture de Global">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b0f16"/>
+      <stop offset="100%" stop-color="#0d1624"/>
+    </linearGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#42a5f5"/>
+      <stop offset="100%" stop-color="#1565c0"/>
+    </linearGradient>
+    <linearGradient id="node" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#162131"/>
+      <stop offset="100%" stop-color="#101822"/>
+    </linearGradient>
+    <style>
+      .t { font-family: 'Lexend', 'Inter', 'Segoe UI', system-ui, sans-serif; }
+      .b { font-weight: 800; }
+      .m { font-weight: 600; }
+    </style>
+  </defs>
+  <rect width="1200" height="240" fill="url(#bg)"/>
+  <text x="600" y="34" class="t b" font-size="16" fill="#8fb4e3" text-anchor="middle" letter-spacing="2">ARCHITECTURE</text>
+
+  <!-- Nodes -->
+  <g transform="translate(36 64)">
+    <rect width="230" height="140" rx="24" fill="url(#node)" stroke="#2b466a"/>
+    <rect x="20" y="20" width="40" height="40" rx="13" fill="url(#blue)"/>
+    <text x="40" y="46" class="t b" font-size="18" fill="#fff" text-anchor="middle">R</text>
+    <text x="74" y="38" class="t b" font-size="16" fill="#f0f6ff">Client</text>
+    <text x="74" y="56" class="t" font-size="11.5" fill="#8fa3bb">React 18 · MUI 5</text>
+    <text x="20" y="88" class="t" font-size="12" fill="#b5c6da">• Routes lazy, i18n EN/FR</text>
+    <text x="20" y="108" class="t" font-size="12" fill="#b5c6da">• Anti-bot &amp; E2EE local</text>
+    <text x="20" y="128" class="t" font-size="12" fill="#b5c6da">• Service worker offline</text>
+  </g>
+
+  <g transform="translate(332 64)">
+    <rect width="230" height="140" rx="24" fill="url(#node)" stroke="#2b466a"/>
+    <rect x="20" y="20" width="40" height="40" rx="13" fill="url(#blue)"/>
+    <path d="M32 40l8 8 12-15" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="74" y="38" class="t b" font-size="16" fill="#f0f6ff">Règles serveur</text>
+    <text x="74" y="56" class="t" font-size="11.5" fill="#8fa3bb">Realtime Database</text>
+    <text x="20" y="88" class="t" font-size="12" fill="#b5c6da">• Visibilité par post</text>
+    <text x="20" y="108" class="t" font-size="12" fill="#b5c6da">• Blocages &amp; modération</text>
+    <text x="20" y="128" class="t" font-size="12" fill="#b5c6da">• Profils privés &amp; suivis</text>
+  </g>
+
+  <g transform="translate(628 64)">
+    <rect width="230" height="140" rx="24" fill="url(#node)" stroke="#2b466a"/>
+    <rect x="20" y="20" width="40" height="40" rx="13" fill="url(#blue)"/>
+    <circle cx="40" cy="40" r="8" fill="none" stroke="#fff" stroke-width="2.5"/>
+    <path d="M40 28v24M28 40h24" stroke="#fff" stroke-width="2"/>
+    <text x="74" y="38" class="t b" font-size="16" fill="#f0f6ff">Firebase</text>
+    <text x="74" y="56" class="t" font-size="11.5" fill="#8fa3bb">Auth · RTDB · Hosting</text>
+    <text x="20" y="88" class="t" font-size="12" fill="#b5c6da">• Comptes &amp; sessions</text>
+    <text x="20" y="108" class="t" font-size="12" fill="#b5c6da">• Données temps réel</text>
+    <text x="20" y="128" class="t" font-size="12" fill="#b5c6da">• En-têtes CSP / HSTS</text>
+  </g>
+
+  <g transform="translate(924 64)">
+    <rect width="240" height="140" rx="24" fill="url(#node)" stroke="#2b466a"/>
+    <rect x="20" y="20" width="40" height="40" rx="13" fill="url(#blue)"/>
+    <path d="M32 46l8-16 8 16M35 41h10" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="74" y="38" class="t b" font-size="16" fill="#f0f6ff">API v1</text>
+    <text x="74" y="56" class="t" font-size="11.5" fill="#8fa3bb">Vercel · lecture seule</text>
+    <text x="20" y="88" class="t" font-size="12" fill="#b5c6da">• /api/v1/posts</text>
+    <text x="20" y="108" class="t" font-size="12" fill="#b5c6da">• /api/v1/profile</text>
+    <text x="20" y="128" class="t" font-size="12" fill="#b5c6da">• /api/v1/stats</text>
+  </g>
+
+  <!-- Connectors -->
+  <g stroke="#42a5f5" stroke-width="2.5" stroke-linecap="round" opacity="0.7">
+    <path d="M266 134h58"/>
+    <path d="M562 134h58"/>
+    <path d="M858 134h58"/>
+    <path d="M317 129l6 5-6 5M613 129l6 5-6 5M909 129l6 5-6 5" fill="none"/>
+  </g>
+</svg>
