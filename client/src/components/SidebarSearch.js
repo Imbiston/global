@@ -297,6 +297,7 @@ const SidebarSearch = () => {
         />
         {showDropdown && (
           <Card
+            className="search-suggestions"
             role="listbox"
             aria-label={t("search.suggestions")}
             sx={{
@@ -307,6 +308,14 @@ const SidebarSearch = () => {
               zIndex: 30,
               p: 0.5,
               borderRadius: 3,
+              // Fully opaque surface: the right-rail Card override uses a
+              // translucent action.hover background, which would let the
+              // cards underneath show through the dropdown.
+              bgcolor: (theme) =>
+                theme.palette.mode === "dark" ? "#20242a" : "#f5f5f5",
+              backgroundImage: "none",
+              border: "1px solid",
+              borderColor: "divider",
               boxShadow: 8,
             }}
           >
@@ -328,7 +337,12 @@ const SidebarSearch = () => {
                     borderRadius: 2,
                     cornerShape: "squircle",
                     cursor: "pointer",
-                    bgcolor: active === i ? "action.hover" : "transparent",
+                    bgcolor: (theme) =>
+                      active === i
+                        ? theme.palette.mode === "dark"
+                          ? "#2b3138"
+                          : "#e8e8e8"
+                        : "transparent",
                     color: "text.secondary",
                   }}
                 >

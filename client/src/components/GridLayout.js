@@ -140,7 +140,7 @@ const GridLayout = (props) => {
                 pt: 0,
                 pb: 1,
                 // Right column exception: detached, rounded cards.
-                "& .MuiCard-root": {
+                "& .MuiCard-root:not(.search-suggestions)": {
                   borderRadius: "16px",
                   backgroundColor: "action.hover",
                 },
