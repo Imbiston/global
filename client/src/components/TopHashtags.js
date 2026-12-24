@@ -116,10 +116,10 @@ const TopHashtags = () => {
                 key={i}
                 direction="row"
                 alignItems="center"
-                spacing={1}
+                spacing={1.5}
                 sx={{ px: 1, py: 0.75 }}
               >
-                <Skeleton variant="text" width={22} height={18} />
+                <Skeleton variant="text" width={32} height={24} />
                 <Stack spacing={0.25} sx={{ flex: 1, minWidth: 0 }}>
                   <Skeleton
                     variant="text"
@@ -151,7 +151,7 @@ const TopHashtags = () => {
                 to={item.to}
                 direction="row"
                 alignItems="center"
-                spacing={1}
+                spacing={1.5}
                 sx={{
                   textDecoration: "none",
                   color: "inherit",
@@ -164,9 +164,11 @@ const TopHashtags = () => {
               >
                 <Typography
                   component="span"
-                  variant="caption"
+                  variant="body1"
                   sx={{
-                    minWidth: 24,
+                    minWidth: 32,
+                    fontSize: 18,
+                    lineHeight: 1.2,
                     fontWeight: 800,
                     color: "#fff",
                   }}
