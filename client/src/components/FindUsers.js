@@ -38,7 +38,7 @@ const FindUsers = () => {
       <Stack spacing={2}>
         <HorizontalStack justifyContent="space-between">
           <HorizontalStack>
-            <PersonOutline />
+            <PersonOutline size={18} />
             <Typography>{t("sidebar.suggested")}</Typography>
           </HorizontalStack>
           <IconButton

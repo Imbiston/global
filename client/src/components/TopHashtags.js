@@ -96,7 +96,7 @@ const TopHashtags = () => {
       <Stack spacing={2}>
         <HorizontalStack justifyContent="space-between">
           <HorizontalStack spacing={1}>
-            <TagIcon size={24} weight="regular" />
+            <TagIcon size={18} weight="regular" />
             <Typography>{t("sidebar.trends")}</Typography>
           </HorizontalStack>
           <IconButton
