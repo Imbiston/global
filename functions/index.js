@@ -13,7 +13,7 @@ admin.initializeApp({
 const db = admin.database();
 
 const SITE = "https://glo-bal.vercel.app";
-const LOGO = `${SITE}/logo.png`;
+const LOGO = `${SITE}/assets/images/logo.png`;
 
 // Social-media crawlers that read Open Graph tags. Everyone else gets the
 // real SPA so humans never see this page.

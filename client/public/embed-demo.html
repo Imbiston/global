@@ -100,7 +100,7 @@
   <body>
     <main>
       <header>
-        <img class="logo" src="logo.png" alt="Global" />
+        <img class="logo" src="/assets/images/logo.png" alt="Global" />
         <h1>Intégrer un post Global</h1>
       </header>
       <p class="lead">
@@ -113,7 +113,7 @@
         <div class="row">
           <label>
             Post ID ou URL
-            <input id="post" value="" placeholder="ex. AbC123xyz ou https://wouaff.web.app/p/AbC123xyz" />
+            <input id="post" value="" placeholder="ex. AbC123xyz ou https://glo-bal.vercel.app/p/AbC123xyz" />
             <div class="hint">Ouvre un post sur Global et copie son adresse.</div>
           </label>
           <label>
@@ -142,12 +142,12 @@
         <button id="copy" type="button">Copier le code</button>
       </section>
 
-      <footer>Global · <a href="https://wouaff.web.app" style="color: inherit">wouaff.web.app</a></footer>
+      <footer>Global · <a href="https://glo-bal.vercel.app" style="color: inherit">glo-bal.vercel.app</a></footer>
     </main>
 
     <script>
       const $ = (id) => document.getElementById(id);
-      const origin = "https://wouaff.web.app";
+      const origin = "https://glo-bal.vercel.app";
 
       const postId = () => {
         const raw = ($("post").value || "").trim();

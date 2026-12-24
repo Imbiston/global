@@ -26,7 +26,7 @@ const Logo = ({ height = 40, onClick, style = {}, textStyle = {}, showText = tru
     }}
   >
     <img
-      src={process.env.PUBLIC_URL + "/logo.png"}
+      src={process.env.PUBLIC_URL + "/assets/images/logo.png"}
       alt="Global"
       style={{ height, width: "auto", display: "block" }}
     />

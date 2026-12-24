@@ -165,13 +165,13 @@ const UserAvatar = ({
   // The official Global account always displays the site logo
   const official = isOfficialUsername(username);
   const displayUrl = official
-    ? "/global-avatar.png"
+    ? "/assets/images/global-avatar.png"
     : hidden
     ? ""
     : (resolvedAvatarUrl && !broken ? resolvedAvatarUrl : "") ||
-      "/default-avatar.png";
+      "/assets/images/default-avatar.png";
 
-  const isDefaultAvatar = displayUrl === "/default-avatar.png";
+  const isDefaultAvatar = displayUrl === "/assets/images/default-avatar.png";
   return (
     <Avatar
       component={component}

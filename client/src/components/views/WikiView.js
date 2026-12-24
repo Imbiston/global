@@ -646,7 +646,7 @@ const WikiView = () => {
         <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 2 }}>
           <Box
             component="img"
-            src={process.env.PUBLIC_URL + "/global-avatar.png"}
+            src={process.env.PUBLIC_URL + "/assets/images/global-avatar.png"}
             alt=""
             sx={{ width: 30, height: 30, objectFit: "contain" }}
           />

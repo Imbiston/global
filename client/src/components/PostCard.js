@@ -86,7 +86,7 @@ import {
   setRecommendationFeedback,
 } from "../engine/feedback";
 import { resolveTranslationLangs } from "../helpers/translationPrefs";
-import "./heart.css";
+import "../assets/styles/heart.css";
 
   import ContentDetails from "./ContentDetails";
 import PostContentBox from "./PostContentBox";
@@ -99,7 +99,7 @@ import Markdown from "./Markdown";
 import MsIcon from "./MsIcon";
 import RepostedPost from "./RepostedPost";
 
-import "./postCard.css";
+import "../assets/styles/postCard.css";
 
 const IMAGE_MD_RE = /!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
 

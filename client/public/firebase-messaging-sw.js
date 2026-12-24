@@ -4,7 +4,7 @@
    It intentionally does not import the Firebase SDK. */
 
 const CACHE = "global-shell-v1";
-const SHELL = ["/index.html", "/manifest.json", "/logo.png", "/icon-192.png"];
+const SHELL = ["/index.html", "/manifest.json", "/assets/images/logo.png", "/assets/images/icon-192.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -103,8 +103,8 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(title, {
       body,
-      icon: "/icon-192.png",
-      badge: "/icon-192.png",
+      icon: "/assets/images/icon-192.png",
+      badge: "/assets/images/icon-192.png",
       data: { url },
     })
   );

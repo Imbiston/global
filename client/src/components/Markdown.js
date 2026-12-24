@@ -20,7 +20,7 @@ import {
   Globe as Public,
   Hash as HashIcon,
 } from "@phosphor-icons/react";
-import "./markdown.css";
+import "../assets/styles/markdown.css";
 
 const MENTION_REGEX = /(^|[\s([{])@([^\s@()[\]{}]+)/gm;
 const HASHTAG_REGEX = /(^|[\s([{])#([a-zA-Z0-9_]{1,80})/gm;
@@ -901,7 +901,7 @@ export const LinkEmbed = ({ href }) => {
         icon={
           <Box
             component="img"
-            src={process.env.PUBLIC_URL + "/logo.png"}
+            src={process.env.PUBLIC_URL + "/assets/images/logo.png"}
             alt=""
             sx={{
               width: 16,

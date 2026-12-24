@@ -4,7 +4,7 @@ import { unified } from "unified";
 import remarkParse from "remark-parse";
 import EmbeddedImage from "./EmbeddedImage";
 import { imageIdFromUrl } from "../api/images";
-import "./markdown.css";
+import "../assets/styles/markdown.css";
 
 const processor = unified().use(remarkParse);
 

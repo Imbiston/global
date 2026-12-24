@@ -1,38 +1,38 @@
 # Global
 
-> Global (wouaff.web.app) is a social network. Members publish posts (Markdown, images, GIFs), comment, like, repost, follow each other and chat via end-to-end encrypted messages. A team-reviewed certification program awards "Global Plus" and "Business" badges.
+> Global (glo-bal.vercel.app) is a social network. Members publish posts (Markdown, images, GIFs), comment, like, repost, follow each other and chat via end-to-end encrypted messages. A team-reviewed certification program awards "Global Plus" and "Business" badges.
 
 Global is a React web app served statically. Public posts and profiles are readable without authentication; messaging is encrypted client-side and its content is not accessible to third parties.
 
 ## Main pages
 
-- [Home / feed](https://wouaff.web.app/): The public post feed, sortable and paginated.
-- [Search](https://wouaff.web.app/search): Search for posts and members.
-- [Global Plus & Business](https://wouaff.web.app/colibri-plus): Certification program presentation and eligibility requirements.
-- [Log in](https://wouaff.web.app/login): Account sign-in page.
-- [Sign up](https://wouaff.web.app/signup): Create a Global account.
-- [Messenger](https://wouaff.web.app/messages): Encrypted conversations (members only).
+- [Home / feed](https://glo-bal.vercel.app/): The public post feed, sortable and paginated.
+- [Search](https://glo-bal.vercel.app/search): Search for posts and members.
+- [Global Plus & Business](https://glo-bal.vercel.app/global-plus): Certification program presentation and eligibility requirements.
+- [Log in](https://glo-bal.vercel.app/login): Account sign-in page.
+- [Sign up](https://glo-bal.vercel.app/signup): Create a Global account.
+- [Messenger](https://glo-bal.vercel.app/messages): Encrypted conversations (members only).
 
 ## Public profiles and posts
 
-- [User profile](https://wouaff.web.app/@{username}): A member's public page, with bio, interests, badges and posts.
-- [Post permalink](https://wouaff.web.app/p/{postId}): Public page of an individual post.
-- [Shared image](https://wouaff.web.app/i/{imageId}): Public display of an image hosted by Global.
+- [User profile](https://glo-bal.vercel.app/@{username}): A member's public page, with bio, interests, badges and posts.
+- [Post permalink](https://glo-bal.vercel.app/p/{postId}): Public page of an individual post.
+- [Shared image](https://glo-bal.vercel.app/i/{imageId}): Public display of an image hosted by Global.
 
 ## Legal and trust
 
-- [Privacy Policy](https://wouaff.web.app/privacy): Collected data, encryption and GDPR rights.
-- [Terms of Service](https://wouaff.web.app/terms): Rules of use of the service.
-- [Cookie Policy](https://wouaff.web.app/cookies): Cookies and local storage used.
-- [Legal Notice](https://wouaff.web.app/legal): Publisher, hosting provider and intellectual property.
+- [Privacy Policy](https://glo-bal.vercel.app/privacy): Collected data, encryption and GDPR rights.
+- [Terms of Service](https://glo-bal.vercel.app/terms): Rules of use of the service.
+- [Cookie Policy](https://glo-bal.vercel.app/cookies): Cookies and local storage used.
+- [Legal Notice](https://glo-bal.vercel.app/legal): Publisher, hosting provider and intellectual property.
 
 ## For agents and crawlers
 
-- [Sitemap](https://wouaff.web.app/sitemap.xml): List of indexable public pages.
-- [robots.txt](https://wouaff.web.app/robots.txt): Crawling directives for robots.
-- [Agentic catalog (ai-catalog.json)](https://wouaff.web.app/ai-catalog.json): ARD manifest of the domain's agentic resources.
-- [ARD manifest](https://wouaff.web.app/.well-known/ard.json): Agentic Resource Discovery manifest.
-- [llms.txt](https://wouaff.web.app/llms.txt): This file.
+- [Sitemap](https://glo-bal.vercel.app/sitemap.xml): List of indexable public pages.
+- [robots.txt](https://glo-bal.vercel.app/robots.txt): Crawling directives for robots.
+- [Agentic catalog (ai-catalog.json)](https://glo-bal.vercel.app/ai-catalog.json): ARD manifest of the domain's agentic resources.
+- [ARD manifest](https://glo-bal.vercel.app/.well-known/ard.json): Agentic Resource Discovery manifest.
+- [llms.txt](https://glo-bal.vercel.app/llms.txt): This file.
 
 ## Languages
 
@@ -40,4 +40,4 @@ The interface is available in English, French, Spanish, German, Italian and Port
 
 ## Embedding
 
-Public posts can be embedded: https://wouaff.web.app/embed/p/{postId}?theme=auto|light|dark
+Public posts can be embedded: https://glo-bal.vercel.app/embed/p/{postId}?theme=auto|light|dark

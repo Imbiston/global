@@ -86,7 +86,7 @@ const GlobalQrCode = ({ value, size = 260, alt = "QR code" }) => {
         >
           <Box
             component="img"
-            src={process.env.PUBLIC_URL + "/logo.png"}
+            src={process.env.PUBLIC_URL + "/assets/images/logo.png"}
             alt=""
             sx={{ width: "100%", height: "100%", objectFit: "contain" }}
           />

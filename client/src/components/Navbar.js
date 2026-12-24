@@ -91,7 +91,7 @@ const Navbar = ({ hideOnLg = false }) => {
             try {
               new Notification("Global", {
                 body: t("nav.newMessage"),
-                icon: "/logo.png",
+                icon: "/assets/images/logo.png",
               });
             } catch (e) {}
           }

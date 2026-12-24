@@ -1,7 +1,7 @@
 # Protection Cloudflare (vrai blocage côté serveur/edge)
 
 ## Pourquoi pas `glo-bal.vercel.app` ?
-Le DNS de `*.web.app` est géré par Google. Cloudflare ne peut donc **pas** se placer devant `https://wouaff.web.app`. Il faut un domaine que tu contrôles (ex. `colibri.xo.je`), proxé par Cloudflare, qui pointe vers le Hosting Firebase. Le gate JS actuel reste une deuxième couche sur `wouaff.web.app`.
+Le DNS de `*.web.app` est géré par Google. Cloudflare ne peut donc **pas** se placer devant `https://glo-bal.vercel.app`. Il faut un domaine que tu contrôles (ex. `colibri.xo.je`), proxé par Cloudflare, qui pointe vers le Hosting Firebase. Le gate JS actuel reste une deuxième couche sur `glo-bal.vercel.app`.
 
 ## 1. Ajouter le domaine dans Firebase Hosting
 1. Console Firebase → **Hosting** → **Add custom domain**.
@@ -43,10 +43,10 @@ curl -s -o NUL -D - https://colibri.xo.je/__bot_trap | findstr /i "HTTP/ locatio
 Attendu : humain `200`, GPTBot et honeypot `302 Location: https://www.wikipedia.org/`.
 
 ## 5. Après le déploiement
-- Mets `https://colibri.xo.je` comme lien canonique (déjà possible dans `client/public/index.html`) et partage ce domaine plutôt que `wouaff.web.app`.
+- Mets `https://colibri.xo.je` comme lien canonique (déjà possible dans `client/public/index.html`) et partage ce domaine plutôt que `glo-bal.vercel.app`.
 - Les bons crawlers (Googlebot, Bingbot, previews) restent autorisés par le Worker pour ne pas casser le SEO.
-- `wouaff.web.app` reste accessible : une attaque directe sur cette URL contourne Cloudflare. Ce n’est pas le chemin canonique, donc à éviter de diffuser.
+- `glo-bal.vercel.app` reste accessible : une attaque directe sur cette URL contourne Cloudflare. Ce n’est pas le chemin canonique, donc à éviter de diffuser.
 
 ## Limites connues
-- Les fichiers statiques servis directement par Firebase (`/static/**`, `/antispider.js`) restent publics si on les demande sur `wouaff.web.app`. Le Worker protège le domaine proxé.
+- Les fichiers statiques servis directement par Firebase (`/static/**`, `/antispider.js`) restent publics si on les demande sur `glo-bal.vercel.app`. Le Worker protège le domaine proxé.
 - Aucun gate côté client n’est inviolable : la protection réelle vient du edge (Cloudflare) + des règles Firebase déjà durcies.

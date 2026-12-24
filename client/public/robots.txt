@@ -46,4 +46,4 @@ Disallow: /verify-email
 Disallow: /join/
 Disallow: /__bot_trap
 
-Sitemap: https://wouaff.web.app/sitemap.xml
+Sitemap: https://glo-bal.vercel.app/sitemap.xml

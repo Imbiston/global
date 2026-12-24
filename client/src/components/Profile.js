@@ -64,7 +64,7 @@ const Profile = (props) => {
   // Same image as the avatar (official account shows the site logo).
   const avatarSource =
     user && isOfficialUsername(user.username)
-      ? process.env.PUBLIC_URL + "/global-avatar.png"
+      ? process.env.PUBLIC_URL + "/assets/images/global-avatar.png"
       : (user && user.avatarUrl) || "";
   const resolvedAvatar = useResolvedImage(avatarSource);
   const currentUser = isLoggedIn();

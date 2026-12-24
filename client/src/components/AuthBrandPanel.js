@@ -1,7 +1,7 @@
 import { Box, Stack, Typography } from "@mui/material";
 import React, { useMemo } from "react";
 import { useI18n } from "../helpers/i18n";
-import "./authBrandPanel.css";
+import "../assets/styles/authBrandPanel.css";
 
 const rand = (min, max) => min + Math.random() * (max - min);
 
@@ -35,8 +35,8 @@ const createLogos = (count = 16) => {
 
 // Logo fetched from the live site URL, with the bundled copy as a fallback
 // so the panel never shows a broken/empty logo.
-const LOGO_URL = "https://glo-bal.vercel.app/global-avatar.png";
-const LOCAL_LOGO = process.env.PUBLIC_URL + "/global-avatar.png";
+const LOGO_URL = "https://glo-bal.vercel.app/assets/images/global-avatar.png";
+const LOCAL_LOGO = process.env.PUBLIC_URL + "/assets/images/global-avatar.png";
 const handleLogoError = (event) => {
   const img = event.currentTarget;
   if (img.dataset.fallback) return;

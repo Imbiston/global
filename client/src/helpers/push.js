@@ -146,14 +146,14 @@ export const listenForLocalNotifications = (uid) => {
           .then((registration) =>
             registration.showNotification(title, {
               body,
-              icon: "/icon-192.png",
-              badge: "/icon-192.png",
+              icon: "/assets/images/icon-192.png",
+              badge: "/assets/images/icon-192.png",
               data: { url },
             })
           )
           .catch(() => {});
       } else {
-        new Notification(title, { body, icon: "/icon-192.png" });
+        new Notification(title, { body, icon: "/assets/images/icon-192.png" });
       }
     } catch (e) {
       // Notification display is best effort.
@@ -175,7 +175,7 @@ export const listenForegroundPush = () => {
         if (Notification.permission === "granted") {
           new Notification(notif.title || "Global", {
             body: notif.body || "",
-            icon: "/icon-192.png",
+            icon: "/assets/images/icon-192.png",
           });
         }
       });

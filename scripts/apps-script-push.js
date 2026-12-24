@@ -181,7 +181,7 @@ function sendPushes() {
             data: { url: item.url },
             webpush: {
               fcm_options: { link: SITE + item.url },
-              notification: { icon: SITE + "/icon-192.png" },
+              notification: { icon: SITE + "/assets/images/icon-192.png" },
             },
           },
         }),

@@ -4,7 +4,7 @@
 
 export const SITE_URL = "https://glo-bal.vercel.app";
 export const SITE_NAME = "Global";
-const DEFAULT_IMAGE = SITE_URL + "/logo.png";
+const DEFAULT_IMAGE = SITE_URL + "/assets/images/logo.png";
 
 // Pages that must never be indexed.
 const PRIVATE_PREFIXES = [

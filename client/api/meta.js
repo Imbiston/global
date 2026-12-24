@@ -94,7 +94,7 @@ module.exports = async (req, res) => {
   let title = "Global";
   let description =
     "Global - the social network: share posts, follow creators, chat with end-to-end encrypted messages and get certified.";
-  let image = SITE + "/logo.png";
+  let image = SITE + "/assets/images/logo.png";
   const extraImages = [];
   let type = "website";
   let url = SITE + "/";
@@ -154,7 +154,7 @@ module.exports = async (req, res) => {
           image = postImage;
           if (avatar) extraImages.push(avatar);
         } else {
-          image = avatar || SITE + "/logo.png";
+          image = avatar || SITE + "/assets/images/logo.png";
         }
         type = "article";
       }
@@ -166,7 +166,7 @@ module.exports = async (req, res) => {
   // Internal images are served by our own function: trust them. External
   // ones are checked so a dead link never produces an empty preview.
   if (!image.startsWith(SITE + "/api/image")) {
-    image = (await checkImage(image)) || SITE + "/logo.png";
+    image = (await checkImage(image)) || SITE + "/assets/images/logo.png";
   }
 
   try {
