@@ -51,7 +51,7 @@ const SimilarProfiles = ({ uid }) => {
         <Box
           sx={{
             display: "flex",
-            gap: 0.25,
+            gap: 0,
             minWidth: "max-content",
           }}
         >
@@ -64,7 +64,7 @@ const SimilarProfiles = ({ uid }) => {
               alignItems="center"
               spacing={0.75}
               sx={{
-                width: 180,
+                maxWidth: 180,
                 flexShrink: 0,
                 textDecoration: "none",
                 color: "inherit",
@@ -80,7 +80,7 @@ const SimilarProfiles = ({ uid }) => {
                 width={44}
                 height={44}
               />
-              <Stack spacing={0} sx={{ minWidth: 0, flex: 1 }}>
+              <Stack spacing={0} sx={{ minWidth: 0, maxWidth: 120 }}>
                 <Typography
                   variant="body2"
                   noWrap
