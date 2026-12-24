@@ -405,7 +405,7 @@ const LeftNav = ({ compact = false }) => {
         {navItem("/search", "search", t("nav.search"))}
         {user && navItem("/following", "group", t("nav.following"))}
         {user && navItem("/saved", "bookmark", t("nav.saved"))}
-        {navItem("/colibri-plus", "verified", t("nav.plus"))}
+        {navItem("/global-plus", "verified", t("nav.plus"))}
         {user && navItem("/settings", "settings", t("nav.settings") || "Settings")}
       </Stack>
 

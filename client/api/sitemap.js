@@ -7,7 +7,7 @@ const { siteUrl, getJson, esc, setCommonHeaders } = require("./_lib/site");
 const STATIC_PAGES = [
   "/",
   "/search",
-  "/colibri-plus",
+  "/global-plus",
   "/privacy",
   "/terms",
   "/cookies",

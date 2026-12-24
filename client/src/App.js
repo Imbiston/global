@@ -306,7 +306,7 @@ function App() {
             <Route path="/login" element={<LoginView />} />
             <Route path="/signup" element={<SignupView />} />
             <Route path="/tag/:tag" element={<TagView />} />
-            <Route path="/colibri-plus" element={<GlobalPlusView />} />
+            <Route path="/global-plus" element={<GlobalPlusView />} />
             <Route path="/privacy" element={<LegalView page="privacy" />} />
             <Route path="/terms" element={<LegalView page="terms" />} />
             <Route path="/cookies" element={<LegalView page="cookies" />} />

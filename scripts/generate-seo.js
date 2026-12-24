@@ -27,7 +27,7 @@ const KEY_PATH =
 const STATIC_PAGES = [
   { path: "/", changefreq: "daily", priority: "1.0" },
   { path: "/search", changefreq: "weekly", priority: "0.6" },
-  { path: "/colibri-plus", changefreq: "monthly", priority: "0.8" },
+  { path: "/global-plus", changefreq: "monthly", priority: "0.8" },
   { path: "/privacy", changefreq: "yearly", priority: "0.3" },
   { path: "/terms", changefreq: "yearly", priority: "0.3" },
   { path: "/cookies", changefreq: "yearly", priority: "0.2" },
