@@ -20,12 +20,7 @@
       <stop offset="0%" stop-color="#1976d2" stop-opacity="0.22"/>
       <stop offset="100%" stop-color="#1976d2" stop-opacity="0"/>
     </radialGradient>
-    <style>
-      .t { font-family: 'Lexend', 'Inter', 'Segoe UI', system-ui, sans-serif; }
-      .b { font-weight: 800; }
-      .m { font-weight: 600; }
-    </style>
-  </defs>
+    </defs>
 
   <rect width="1200" height="470" fill="url(#bg)"/>
   <rect width="1200" height="470" fill="url(#halo)"/>
@@ -36,26 +31,26 @@
     <rect x="22" y="20" width="46" height="46" rx="16" fill="#1976d2" fill-opacity="0.22" stroke="#42a5f5" stroke-opacity="0.4"/>
     <path d="M36 43h18M36 51h12" stroke="#90caf9" stroke-width="3.5" stroke-linecap="round"/>
     <circle cx="37" cy="33" r="3" fill="#90caf9"/>
-    <text x="82" y="42" class="t b" font-size="19" fill="#f2f7ff">Fil &amp; expression</text>
-    <text x="82" y="61" class="t" font-size="12.5" fill="#8fa3bb">Posts, Markdown, sondages, GIF &amp; médias</text>
+    <text x="82" y="42" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="800" font-size="19" fill="#f2f7ff">Fil &amp; expression</text>
+    <text x="82" y="61" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="400" font-size="12.5" fill="#8fa3bb">Posts, Markdown, sondages, GIF &amp; médias</text>
 
     <!-- composer -->
     <rect x="22" y="86" width="324" height="54" rx="18" fill="#0e1620" stroke="#25364c"/>
     <circle cx="47" cy="113" r="15" fill="url(#blue)"/>
-    <text x="72" y="118" class="t" font-size="13" fill="#7388a1">Quoi de neuf ?</text>
+    <text x="72" y="118" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="400" font-size="13" fill="#7388a1">Quoi de neuf ?</text>
     <rect x="266" y="101" width="66" height="24" rx="12" fill="url(#blue)"/>
-    <text x="299" y="117" class="t m" font-size="11" fill="#fff" text-anchor="middle">Publier</text>
+    <text x="299" y="117" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="600" font-size="11" fill="#fff" text-anchor="middle">Publier</text>
 
     <!-- post -->
     <rect x="22" y="154" width="324" height="238" rx="22" fill="#121b27" stroke="#243449"/>
     <circle cx="48" cy="182" r="16" fill="#1565c0"/>
-    <text x="48" y="187" class="t b" font-size="14" fill="#fff" text-anchor="middle">G</text>
-    <text x="74" y="180" class="t b" font-size="13.5" fill="#e8eef7">@global</text>
-    <text x="74" y="196" class="t" font-size="11" fill="#7d92ac">· à l'instant</text>
+    <text x="48" y="187" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="800" font-size="14" fill="#fff" text-anchor="middle">G</text>
+    <text x="74" y="180" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="800" font-size="13.5" fill="#e8eef7">@global</text>
+    <text x="74" y="196" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="400" font-size="11" fill="#7d92ac">· à l'instant</text>
     <rect x="290" y="168" width="40" height="20" rx="10" fill="#1976d2" fill-opacity="0.25"/>
-    <text x="310" y="181" class="t m" font-size="10" fill="#90caf9" text-anchor="middle"> provenance </text>
-    <text x="40" y="228" class="t" font-size="13" fill="#ced9e8">Bienvenue sur Global.</text>
-    <text x="40" y="248" class="t" font-size="13" fill="#ced9e8">Un espace bleu, clair et à ton rythme ✨</text>
+    <text x="310" y="181" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="600" font-size="10" fill="#90caf9" text-anchor="middle"> provenance </text>
+    <text x="40" y="228" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="400" font-size="13" fill="#ced9e8">Bienvenue sur Global.</text>
+    <text x="40" y="248" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="400" font-size="13" fill="#ced9e8">Un espace bleu, clair et à ton rythme ✨</text>
     <rect x="40" y="264" width="240" height="44" rx="12" fill="#182638" stroke="#2b466a"/>
     <rect x="54" y="278" width="150" height="6" rx="3" fill="#64b5f6" opacity="0.8"/>
     <rect x="54" y="290" width="196" height="6" rx="3" fill="#90caf9" opacity="0.35"/>
@@ -75,33 +70,33 @@
     <rect width="368" height="422" rx="30" fill="url(#card)" stroke="url(#border)" stroke-width="1.2"/>
     <rect x="22" y="20" width="46" height="46" rx="16" fill="#1976d2" fill-opacity="0.22" stroke="#42a5f5" stroke-opacity="0.4"/>
     <path d="M34 34a7 7 0 0 1 14 0v3h-14zM36 43h10v6H36z" fill="none" stroke="#90caf9" stroke-width="2.5" stroke-linecap="round"/>
-    <text x="82" y="42" class="t b" font-size="19" fill="#f2f7ff">Messages privés</text>
-    <text x="82" y="61" class="t" font-size="12.5" fill="#8fa3bb">Chiffrement de bout en bout, bloquable</text>
+    <text x="82" y="42" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="800" font-size="19" fill="#f2f7ff">Messages privés</text>
+    <text x="82" y="61" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="400" font-size="12.5" fill="#8fa3bb">Chiffrement de bout en bout, bloquable</text>
 
     <rect x="22" y="86" width="324" height="306" rx="22" fill="#121b27" stroke="#243449"/>
     <rect x="22" y="86" width="324" height="50" rx="22" fill="#162233"/>
     <circle cx="50" cy="111" r="15" fill="url(#blue)"/>
-    <text x="76" y="108" class="t b" font-size="13" fill="#e8eef7">@ami</text>
-    <text x="76" y="123" class="t" font-size="10.5" fill="#64b5f6">● chiffré</text>
+    <text x="76" y="108" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="800" font-size="13" fill="#e8eef7">@ami</text>
+    <text x="76" y="123" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="400" font-size="10.5" fill="#64b5f6">● chiffré</text>
     <rect x="266" y="99" width="64" height="24" rx="12" fill="#1976d2" fill-opacity="0.22" stroke="#42a5f5" stroke-opacity="0.4"/>
-    <text x="298" y="115" class="t m" font-size="10.5" fill="#90caf9" text-anchor="middle">🔒 E2EE</text>
+    <text x="298" y="115" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="600" font-size="10.5" fill="#90caf9" text-anchor="middle">🔒 E2EE</text>
 
     <rect x="40" y="154" width="204" height="42" rx="18" fill="#1c2a3b" stroke="#2c3f57"/>
     <rect x="56" y="168" width="166" height="7" rx="3.5" fill="#c6d4e6" opacity="0.75"/>
     <rect x="56" y="181" width="108" height="6" rx="3" fill="#c6d4e6" opacity="0.4"/>
-    <text x="40" y="212" class="t" font-size="10" fill="#6f849e">10:42</text>
+    <text x="40" y="212" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="400" font-size="10" fill="#6f849e">10:42</text>
 
     <rect x="146" y="224" width="182" height="42" rx="18" fill="url(#blue)"/>
     <rect x="162" y="238" width="146" height="7" rx="3.5" fill="#fff" opacity="0.92"/>
     <rect x="162" y="251" width="94" height="6" rx="3" fill="#fff" opacity="0.55"/>
-    <text x="312" y="282" class="t" font-size="10" fill="#6f849e" text-anchor="end">10:43 ✓✓</text>
+    <text x="312" y="282" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="400" font-size="10" fill="#6f849e" text-anchor="end">10:43 ✓✓</text>
 
     <rect x="40" y="296" width="180" height="42" rx="18" fill="#1c2a3b" stroke="#2c3f57"/>
     <rect x="56" y="310" width="144" height="7" rx="3.5" fill="#c6d4e6" opacity="0.75"/>
     <rect x="56" y="323" width="88" height="6" rx="3" fill="#c6d4e6" opacity="0.4"/>
 
     <rect x="40" y="356" width="288" height="24" rx="12" fill="#0e1620" stroke="#25364c"/>
-    <text x="56" y="372" class="t" font-size="11" fill="#6f849e">Écrire un message…</text>
+    <text x="56" y="372" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="400" font-size="11" fill="#6f849e">Écrire un message…</text>
   </g>
 
   <!-- PANEL 3 : Safety -->
@@ -110,42 +105,42 @@
     <rect x="22" y="20" width="46" height="46" rx="16" fill="#1976d2" fill-opacity="0.22" stroke="#42a5f5" stroke-opacity="0.4"/>
     <path d="M45 31l12 4v9c0 8-5 13-12 16-7-3-12-8-12-16v-9z" fill="none" stroke="#90caf9" stroke-width="2.5" stroke-linejoin="round"/>
     <path d="M40 44l4 4 7-8" fill="none" stroke="#90caf9" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-    <text x="82" y="42" class="t b" font-size="19" fill="#f2f7ff">Confidentialité</text>
-    <text x="82" y="61" class="t" font-size="12.5" fill="#8fa3bb">Règles serveur, blocages, signalements</text>
+    <text x="82" y="42" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="800" font-size="19" fill="#f2f7ff">Confidentialité</text>
+    <text x="82" y="61" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="400" font-size="12.5" fill="#8fa3bb">Règles serveur, blocages, signalements</text>
 
     <!-- toggles -->
     <rect x="22" y="86" width="324" height="148" rx="22" fill="#121b27" stroke="#243449"/>
-    <text x="40" y="114" class="t m" font-size="12.5" fill="#dce6f3"> Qui peut me contacter ?</text>
+    <text x="40" y="114" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="600" font-size="12.5" fill="#dce6f3"> Qui peut me contacter ?</text>
     <rect x="40" y="128" width="288" height="30" rx="15" fill="#0e1620" stroke="#25364c"/>
     <rect x="45" y="133" width="88" height="20" rx="10" fill="url(#blue)"/>
-    <text x="89" y="147" class="t m" font-size="10.5" fill="#fff" text-anchor="middle">Tout le monde</text>
-    <text x="158" y="147" class="t" font-size="10.5" fill="#7d92ac">Abonnés</text>
-    <text x="236" y="147" class="t" font-size="10.5" fill="#7d92ac">Personne</text>
+    <text x="89" y="147" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="600" font-size="10.5" fill="#fff" text-anchor="middle">Tout le monde</text>
+    <text x="158" y="147" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="400" font-size="10.5" fill="#7d92ac">Abonnés</text>
+    <text x="236" y="147" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="400" font-size="10.5" fill="#7d92ac">Personne</text>
 
-    <text x="40" y="184" class="t m" font-size="12.5" fill="#dce6f3"> Profil privé</text>
+    <text x="40" y="184" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="600" font-size="12.5" fill="#dce6f3"> Profil privé</text>
     <rect x="284" y="170" width="44" height="22" rx="11" fill="url(#blue)"/>
     <circle cx="316" cy="181" r="8" fill="#fff"/>
 
-    <text x="40" y="216" class="t m" font-size="12.5" fill="#dce6f3"> Blocages appliqués côté serveur</text>
+    <text x="40" y="216" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="600" font-size="12.5" fill="#dce6f3"> Blocages appliqués côté serveur</text>
     <rect x="284" y="202" width="44" height="22" rx="11" fill="#1b2b3f" stroke="#2b466a"/>
     <circle cx="296" cy="213" r="8" fill="#90caf9"/>
 
     <!-- report chips -->
     <rect x="22" y="248" width="324" height="164" rx="22" fill="#121b27" stroke="#243449"/>
-    <text x="40" y="276" class="t b" font-size="13" fill="#e8eef7">8 motifs de signalement</text>
+    <text x="40" y="276" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="800" font-size="13" fill="#e8eef7">8 motifs de signalement</text>
     <rect x="40" y="292" width="104" height="24" rx="12" fill="#1c2a3c"/>
-    <text x="92" y="308" class="t" font-size="10.5" fill="#b8c9de" text-anchor="middle">Harcèlement</text>
+    <text x="92" y="308" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="400" font-size="10.5" fill="#b8c9de" text-anchor="middle">Harcèlement</text>
     <rect x="152" y="292" width="88" height="24" rx="12" fill="#1c2a3c"/>
-    <text x="196" y="308" class="t" font-size="10.5" fill="#b8c9de" text-anchor="middle">Spam</text>
+    <text x="196" y="308" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="400" font-size="10.5" fill="#b8c9de" text-anchor="middle">Spam</text>
     <rect x="248" y="292" width="82" height="24" rx="12" fill="#1c2a3c"/>
-    <text x="289" y="308" class="t" font-size="10.5" fill="#b8c9de" text-anchor="middle">Arnaque</text>
+    <text x="289" y="308" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="400" font-size="10.5" fill="#b8c9de" text-anchor="middle">Arnaque</text>
     <rect x="40" y="324" width="126" height="24" rx="12" fill="#1c2a3c"/>
-    <text x="103" y="340" class="t" font-size="10.5" fill="#b8c9de" text-anchor="middle">Usurpation</text>
+    <text x="103" y="340" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="400" font-size="10.5" fill="#b8c9de" text-anchor="middle">Usurpation</text>
     <rect x="174" y="324" width="100" height="24" rx="12" fill="#1c2a3c"/>
-    <text x="224" y="340" class="t" font-size="10.5" fill="#b8c9de" text-anchor="middle">Menaces</text>
+    <text x="224" y="340" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="400" font-size="10.5" fill="#b8c9de" text-anchor="middle">Menaces</text>
     <rect x="282" y="324" width="48" height="24" rx="12" fill="#1976d2" fill-opacity="0.25"/>
-    <text x="306" y="340" class="t m" font-size="10.5" fill="#90caf9" text-anchor="middle">+3</text>
+    <text x="306" y="340" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="600" font-size="10.5" fill="#90caf9" text-anchor="middle">+3</text>
     <rect x="40" y="366" width="288" height="28" rx="14" fill="url(#blue)" fill-opacity="0.18" stroke="#42a5f5" stroke-opacity="0.4"/>
-    <text x="184" y="384" class="t m" font-size="11.5" fill="#90caf9" text-anchor="middle">Panneau de modération staff</text>
+    <text x="184" y="384" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="600" font-size="11.5" fill="#90caf9" text-anchor="middle">Panneau de modération staff</text>
   </g>
 </svg>

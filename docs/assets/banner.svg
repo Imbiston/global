@@ -35,12 +35,7 @@
     <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
       <feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#000814" flood-opacity="0.6"/>
     </filter>
-    <style>
-      .t { font-family: 'Lexend', 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif; }
-      .b { font-weight: 800; }
-      .m { font-weight: 600; }
-    </style>
-  </defs>
+    </defs>
 
   <!-- Base + ambiance -->
   <rect width="1200" height="360" fill="url(#bg)"/>
@@ -90,19 +85,19 @@
     <path d="M600 61a19 19 0 1 0 15 30l-8-6a9 9 0 1 1 1-11l11-2a22 22 0 0 0-19-11z" fill="#ffffff"/>
     <circle cx="615" cy="66" r="3" fill="#bbdefb"/>
 
-    <text x="600" y="192" class="t b" font-size="94" fill="#f4f8ff" letter-spacing="-4">Global</text>
-    <text x="600" y="228" class="t m" font-size="19" fill="#9db1c9" letter-spacing="0.3">Le réseau social, en bleu. Simple, rapide, ouvert.</text>
+    <text x="600" y="192" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="800" font-size="94" fill="#f4f8ff" letter-spacing="-4">Global</text>
+    <text x="600" y="228" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="600" font-size="19" fill="#9db1c9" letter-spacing="0.3">Le réseau social, en bleu. Simple, rapide, ouvert.</text>
 
     <g transform="translate(0 258)">
       <rect x="446" y="0" width="96" height="30" rx="15" fill="#13233a" stroke="#2a4d78"/>
       <circle cx="465" cy="15" r="4" fill="#4caf50"/>
-      <text x="478" y="20" class="t m" font-size="12" fill="#b3d4ff">En ligne</text>
+      <text x="478" y="20" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="600" font-size="12" fill="#b3d4ff">En ligne</text>
 
       <rect x="552" y="0" width="96" height="30" rx="15" fill="#13233a" stroke="#2a4d78"/>
-      <text x="600" y="20" class="t m" font-size="12" fill="#b3d4ff">React 18</text>
+      <text x="600" y="20" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="600" font-size="12" fill="#b3d4ff">React 18</text>
 
       <rect x="658" y="0" width="96" height="30" rx="15" fill="#13233a" stroke="#2a4d78"/>
-      <text x="706" y="20" class="t m" font-size="12" fill="#b3d4ff">Firebase</text>
+      <text x="706" y="20" font-family="Lexend, Inter, Segoe UI, system-ui, sans-serif" font-weight="600" font-size="12" fill="#b3d4ff">Firebase</text>
     </g>
   </g>
 
