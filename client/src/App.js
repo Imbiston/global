@@ -53,6 +53,9 @@ const MessengerView = lazy(
   () => import("./components/views/MessengerView")
 );
 const LegalView = lazy(() => import("./components/views/LegalView"));
+const TransparencyView = lazy(
+  () => import("./components/views/TransparencyView")
+);
 const GlobalPlusView = lazy(
   () => import("./components/views/ColibriPlusView")
 );
@@ -311,6 +314,7 @@ function App() {
             <Route path="/terms" element={<LegalView page="terms" />} />
             <Route path="/cookies" element={<LegalView page="cookies" />} />
             <Route path="/legal" element={<LegalView page="legal" />} />
+            <Route path="/transparency" element={<TransparencyView />} />
 
             {/* Legacy URLs kept working for old shared links */}
             <Route path="/users/:id" element={<LegacyRedirect base="/@" />} />
