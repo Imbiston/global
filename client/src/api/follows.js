@@ -1,6 +1,7 @@
 import { ref, get, set, remove } from "firebase/database";
 import { db } from "../firebase";
 import { isLoggedIn } from "../helpers/authHelper";
+import { friendlyError } from "../helpers/errorMessages";
 
 const P = "postit";
 
@@ -22,7 +23,7 @@ const followUser = async (targetUid) => {
     return { success: true };
   } catch (err) {
     console.log(err);
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -39,7 +40,7 @@ const unfollowUser = async (targetUid) => {
     return { success: true };
   } catch (err) {
     console.log(err);
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 

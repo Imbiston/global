@@ -8,6 +8,7 @@ import {
   increment,
 } from "firebase/database";
 import { db } from "../firebase";
+import { friendlyError } from "../helpers/errorMessages";
 import { isLoggedIn, filter, isStaff } from "../helpers/authHelper";
 import {
   getModerationStatus,
@@ -364,7 +365,7 @@ const getPosts = async (token, query) => {
     return { data: posts, count };
   } catch (err) {
     console.log(err);
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -401,7 +402,7 @@ const getPost = async (postId, token) => {
     return post;
   } catch (err) {
     console.log(err);
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -454,7 +455,7 @@ const getUserLikedPosts = async (likerId, token, query) => {
     return { data: visiblePosts, count };
   } catch (err) {
     console.log(err);
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -535,7 +536,7 @@ const createPost = async (post, user) => {
     return { _id: newPostRef.key };
   } catch (err) {
     console.log(err);
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -590,7 +591,7 @@ const repostPost = async (original, user) => {
     return { _id: newPostRef.key };
   } catch (err) {
     console.log(err);
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -606,7 +607,7 @@ const voteOnPoll = async (postId, optionId, user) => {
     invalidatePostsCache();
     return { success: true };
   } catch (err) {
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -650,7 +651,7 @@ const quotePost = async (original, user, content) => {
     return { _id: newPostRef.key };
   } catch (err) {
     console.log(err);
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -687,7 +688,7 @@ const unrepostPost = async (postId, user) => {
     return { success: true };
   } catch (err) {
     console.log(err);
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -724,7 +725,7 @@ const updatePost = async (postId, user, data) => {
     return postToJSON(updated.id, updated);
   } catch (err) {
     console.log(err);
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -842,7 +843,7 @@ const deletePost = async (postId, user) => {
     return { success: true };
   } catch (err) {
     console.log(err);
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -949,7 +950,7 @@ const likePost = async (postId, user) => {
       queueLikeAction(postId, "like", user);
       return { success: true, queued: true };
     }
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -962,7 +963,7 @@ const unlikePost = async (postId, user) => {
       queueLikeAction(postId, "unlike", user);
       return { success: true, queued: true };
     }
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -1045,7 +1046,7 @@ const reportPost = async (post, user, reason = "Inappropriate content") => {
     return { success: true };
   } catch (err) {
     console.log(err);
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -1093,7 +1094,7 @@ const getReports = async (user) => {
     return { data: [] };
   } catch (err) {
     console.log(err);
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -1122,7 +1123,7 @@ const getUserReports = async (user) => {
     return { data: rows };
   } catch (err) {
     console.log(err);
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -1137,7 +1138,7 @@ const dismissUserReport = async (targetUid, reportUid, user) => {
     return { success: true };
   } catch (err) {
     console.log(err);
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -1157,7 +1158,7 @@ const setReportStatus = async (postId, reportUid, user, status, action = "") => 
     return { success: true };
   } catch (err) {
     console.log(err);
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -1171,7 +1172,7 @@ const dismissReport = async (postId, reportUid, user) => {
     return { success: true };
   } catch (err) {
     console.log(err);
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -1185,7 +1186,7 @@ const dismissAllReportsForPost = async (postId, user) => {
     return { success: true };
   } catch (err) {
     console.log(err);
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -1218,7 +1219,7 @@ const reportUser = async (target, user, reason = "Inappropriate behavior") => {
     return { success: true };
   } catch (err) {
     console.log(err);
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -1247,7 +1248,7 @@ const getUserLikes = async (postId, anchor) => {
     return { userLikes: page, hasMorePages, success: true };
   } catch (err) {
     console.log(err);
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -1453,7 +1454,7 @@ const createComment = async (comment, params, user) => {
     };
   } catch (err) {
     console.log(err);
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -1510,7 +1511,7 @@ const updateComment = async (commentId, user, data) => {
     return updated || { error: "Comment not found" };
   } catch (err) {
     console.log(err);
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -1600,7 +1601,7 @@ const deleteComment = async (commentId, user) => {
     return commentToJSON(commentId, { id: commentId, ...comment });
   } catch (err) {
     console.log(err);
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 

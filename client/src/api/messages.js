@@ -11,6 +11,7 @@ import {
   limitToLast,
 } from "firebase/database";
 import { db } from "../firebase";
+import { friendlyError } from "../helpers/errorMessages";
 import {
   fetchProfile,
   profileToUser,
@@ -254,7 +255,7 @@ const getMessages = async (user, chatId) => {
     return messages;
   } catch (err) {
     console.log(err);
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -440,7 +441,7 @@ const sendMessage = async (user, message, recipientId) => {
     return { success: true, conversationId: chatId };
   } catch (err) {
     console.log(err);
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -472,7 +473,7 @@ const updateMessage = async (user, chatId, messageId, text) => {
     return { success: true };
   } catch (err) {
     console.log(err);
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -497,7 +498,7 @@ const deleteMessage = async (user, chatId, messageId) => {
     return { success: true };
   } catch (err) {
     console.log(err);
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -547,7 +548,7 @@ const hideConversation = async (user, chatId) => {
     return { success: true };
   } catch (err) {
     console.log(err);
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 

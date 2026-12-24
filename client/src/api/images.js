@@ -1,6 +1,7 @@
 import { ref, push, set, get, remove } from "firebase/database";
 import { db } from "../firebase";
 import { isLoggedIn } from "../helpers/authHelper";
+import { friendlyError } from "../helpers/errorMessages";
 import { hitRateLimit, rateLimitError } from "../helpers/rateLimit";
 
 const P = "postit";
@@ -200,7 +201,7 @@ export const uploadGlobalImage = async (file) => {
     return { url };
   } catch (err) {
     console.log(err);
-    return { error: err.message || "Upload failed" };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -237,7 +238,7 @@ export const uploadPostImage = async (file) => {
     return { url };
   } catch (err) {
     console.log(err);
-    return { error: err.message || "Upload failed" };
+    return { error: friendlyError(err) };
   }
 };
 

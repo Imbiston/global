@@ -1,5 +1,6 @@
 import { ref, get, set, remove } from "firebase/database";
 import { db } from "../firebase";
+import { friendlyError } from "../helpers/errorMessages";
 import { getPost } from "./posts";
 
 const P = "postit";
@@ -23,7 +24,7 @@ export const toggleSaved = async (uid, postId, saved) => {
     return { success: true };
   } catch (e) {
     console.log(e);
-    return { error: e.message };
+    return { error: friendlyError(e) };
   }
 };
 

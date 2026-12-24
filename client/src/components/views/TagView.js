@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import { ref, get } from "firebase/database";
 import { db } from "../../firebase";
 import { useI18n } from "../../helpers/i18n";
+import { translateError } from "../../helpers/errorMessages";
 import { getAllPosts, postToJSON } from "../../api/posts";
 import { getBlockedUids, getMutedUids } from "../../helpers/blocks";
 import GridLayout from "../GridLayout";
@@ -77,7 +78,7 @@ const TagView = () => {
         filtered.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
         setPosts(filtered);
       } catch (e) {
-        if (!cancelled) setError(e.message || "Erreur de chargement");
+        if (!cancelled) setError(translateError(t, e) || t("post.translateError"));
         setPosts([]);
       } finally {
         if (!cancelled) setLoading(false);

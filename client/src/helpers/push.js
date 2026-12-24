@@ -5,6 +5,7 @@ import {
   isSupported,
   onMessage,
 } from "firebase/messaging";
+import { friendlyError } from "./errorMessages";
 import {
   ref,
   remove,
@@ -78,7 +79,7 @@ export const enablePush = async (uid) => {
     return { token };
   } catch (err) {
     return {
-      error: (err && err.message) || "Could not enable push notifications.",
+      error: friendlyError(err),
     };
   }
 };

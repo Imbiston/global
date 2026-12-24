@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { get, limitToLast, orderByChild, query, ref } from "firebase/database";
 import Moment from "react-moment";
 import { db } from "../firebase";
+import { friendlyError } from "../helpers/errorMessages";
 import { useModT } from "./moderationI18n";
 
 const AUDIT_LIMIT = 20;
@@ -37,7 +38,7 @@ const ModerationAuditLog = ({ refreshKey = 0 }) => {
         rows.sort((a, b) => (b.at || 0) - (a.at || 0));
         if (!cancelled) setEntries(rows);
       } catch (err) {
-        if (!cancelled) setError(err.message || String(err));
+        if (!cancelled) setError(friendlyError(err));
       } finally {
         if (!cancelled) setLoading(false);
       }

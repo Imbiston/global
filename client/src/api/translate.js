@@ -1,3 +1,5 @@
+import { friendlyError } from "../helpers/errorMessages";
+
 // Lightweight post translation.
 // Uses the free MyMemory API (no key, CORS enabled) with our own small
 // language detection. Results are cached per language + text so a post is
@@ -118,6 +120,6 @@ export const translateText = async (text, targetLang) => {
     return result;
   } catch (e) {
     // Errors are not cached so the user can retry.
-    return { error: e.message || "Translation failed" };
+    return { error: friendlyError(e) };
   }
 };

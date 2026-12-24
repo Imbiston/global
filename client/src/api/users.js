@@ -33,6 +33,7 @@ import {
   BISTON_UID,
   isCertifiedUid,
 } from "../helpers/authHelper";
+import { friendlyError } from "../helpers/errorMessages";
 import { getFollowCounts, getRelationship } from "./follows";
 import { forgetInvite, getRememberedInvite } from "./invites";
 import { logSecurityEvent } from "./securityLog";
@@ -274,7 +275,7 @@ const applyForCertification = async (user, tier = "plus", extra = {}) => {
     return { success: true };
   } catch (err) {
     console.log(err);
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -335,7 +336,7 @@ const reviewCertificationRequest = async (user, applicantUid, tier, accept) => {
     return { success: true };
   } catch (err) {
     console.log(err);
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -381,7 +382,7 @@ const revokeCertification = async (user, targetUid) => {
     return { success: true };
   } catch (err) {
     console.log(err);
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -422,7 +423,7 @@ const setCertificationDirect = async (user, targetUid, tier) => {
     return { success: true };
   } catch (err) {
     console.log(err);
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -449,7 +450,7 @@ const moderateAccount = async (user, targetUid, fields) => {
     return { success: true };
   } catch (err) {
     console.log(err);
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -551,7 +552,7 @@ const warnUser = async (user, targetUid, reason = "", options = {}) => {
     return { success: true };
   } catch (err) {
     console.log(err);
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -570,7 +571,7 @@ const getCertificationRequestsList = async (user) => {
     return { data: rows };
   } catch (err) {
     console.log(err);
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -732,23 +733,6 @@ const getUserBadge = async (uid) => {
   }
 };
 
-const friendlyAuthError = (err) => {
-  switch (err.code) {
-    case "auth/email-already-in-use":
-      return "Email already in use";
-    case "auth/invalid-email":
-      return "Must be a valid email address";
-    case "auth/weak-password":
-      return "Password must be at least 6 characters long";
-    case "auth/user-not-found":
-    case "auth/wrong-password":
-    case "auth/invalid-credential":
-      return "Email or password incorrect";
-    default:
-      return err.message;
-  }
-};
-
 const signup = async (user) => {
   try {
     const rl = hitRateLimit("signup", 3, 10 * 60 * 1000);
@@ -898,7 +882,7 @@ const signup = async (user) => {
       } catch (cleanupErr) {
         console.log("Could not delete the incomplete account", cleanupErr);
       }
-      return { error: initErr.message || "Could not create the account" };
+      return { error: friendlyAuthError(initErr) };
     }
 
     // Send the verification email once the account is consistent. Failure
@@ -989,7 +973,7 @@ const signup = async (user) => {
     return buildSessionUser(cred.user, profile);
   } catch (err) {
     console.log(err);
-    return { error: friendlyAuthError(err) };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -1032,7 +1016,7 @@ const login = async (user) => {
     return buildSessionUser(cred.user, profile);
   } catch (err) {
     console.log(err);
-    return { error: friendlyAuthError(err) };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -1094,7 +1078,7 @@ const loginWithGoogle = async () => {
         });
       } catch (profileErr) {
         await remove(ref(db, claimedKey)).catch(() => {});
-        return { error: profileErr.message || "Could not create your profile" };
+        return { error: friendlyAuthError(profileErr) };
       }
       // Same legal consent record as a normal signup (best effort).
       try {
@@ -1141,7 +1125,7 @@ const loginWithGoogle = async () => {
           "This email already has an account. Log in with your password.",
       };
     }
-    return { error: friendlyAuthError(err) };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -1172,7 +1156,7 @@ const resetPassword = async (email) => {
     if (err && err.code === "auth/too-many-requests") {
       return { error: "Too many attempts, try again later" };
     }
-    return { error: friendlyAuthError(err) };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -1248,7 +1232,7 @@ const getUser = async (params) => {
     };
   } catch (err) {
     console.log(err);
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -1482,7 +1466,7 @@ const updateUser = async (user, data) => {
     return { success: true, username: newUsername };
   } catch (err) {
     console.log(err);
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -1521,7 +1505,7 @@ const updatePrivacy = async (user, privacy) => {
     return { success: true, privacy: next };
   } catch (err) {
     console.log(err);
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -1540,7 +1524,7 @@ const setPinnedPost = async (user, postId) => {
     invalidateProfileCache(uid);
     return { success: true };
   } catch (err) {
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -1731,7 +1715,7 @@ const deleteAccount = async (user) => {
         error: "For security, please log out, log back in, then delete your account",
       };
     }
-    return { error: err.message };
+    return { error: friendlyError(err) };
   }
 };
 

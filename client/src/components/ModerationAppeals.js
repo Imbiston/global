@@ -14,6 +14,7 @@ import { Link } from "react-router-dom";
 import { get, ref, update } from "firebase/database";
 import Moment from "react-moment";
 import { db } from "../firebase";
+import { friendlyError } from "../helpers/errorMessages";
 import { useModT } from "./moderationI18n";
 
 // Staff review of postit/moderationAppeals/{uid}. Each entry is
@@ -57,7 +58,7 @@ const ModerationAppeals = ({ user, onNotice, onError, logAction }) => {
       );
       setRows(enriched);
     } catch (err) {
-      setError(err.message || String(err));
+      setError(friendlyError(err));
     } finally {
       setLoading(false);
     }
@@ -91,7 +92,7 @@ const ModerationAppeals = ({ user, onNotice, onError, logAction }) => {
       }
     } catch (err) {
       const message = mt("mod.appeals.error");
-      setError(message + " " + (err.message || ""));
+      setError(message);
       if (onError) onError(message);
     } finally {
       setBusy("");

@@ -1,6 +1,7 @@
 import { get, push, ref, update } from "firebase/database";
 import { db } from "../firebase";
 import { isLoggedIn, isStaff } from "../helpers/authHelper";
+import { friendlyError } from "../helpers/errorMessages";
 
 export const SUPPORT_CATEGORIES = [
   "account",
@@ -35,7 +36,7 @@ export const createSupportTicket = async ({ subject, category, message }) => {
     });
     return { success: true, id: ticketRef.key };
   } catch (err) {
-    return { error: err.message || String(err) };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -75,7 +76,7 @@ export const getAllSupportTickets = async (user) => {
     rows.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     return { data: rows };
   } catch (err) {
-    return { error: err.message || String(err) };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -94,7 +95,7 @@ export const updateSupportTicketStatus = async (user, ownerUid, ticketId, status
     });
     return { success: true };
   } catch (err) {
-    return { error: err.message || String(err) };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -121,6 +122,6 @@ export const replyToSupportTicket = async (user, ownerUid, ticketId, message) =>
     });
     return { success: true };
   } catch (err) {
-    return { error: err.message || String(err) };
+    return { error: friendlyError(err) };
   }
 };

@@ -4,6 +4,7 @@ import { Box } from "@mui/system";
 import { SealCheck as Verified } from "@phosphor-icons/react";
 import { ref, get, set, remove } from "firebase/database";
 import { db } from "../firebase";
+import { friendlyError } from "../helpers/errorMessages";
 import {
   pseudoToKey,
   OFFICIAL_UID,
@@ -231,7 +232,7 @@ export const inviteToBusiness = async (owner, targetUsername, reason) => {
     });
     return { success: true, targetUid };
   } catch (err) {
-    return { error: err.message || "Invitation failed" };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -265,7 +266,7 @@ export const acceptBusinessInvite = async (ownerUid, member) => {
     refreshBusinessAffiliation(member.userId);
     return { success: true };
   } catch (err) {
-    return { error: err.message || "Could not join the business" };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -295,7 +296,7 @@ export const joinBusinessDirect = async (
     refreshBusinessAffiliation(member.userId);
     return { success: true };
   } catch (err) {
-    return { error: err.message || "Could not join the business" };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -308,7 +309,7 @@ export const declineBusinessInvite = async (ownerUid, member) => {
     );
     return { success: true };
   } catch (err) {
-    return { error: err.message || "Could not decline the invitation" };
+    return { error: friendlyError(err) };
   }
 };
 
@@ -324,7 +325,7 @@ export const leaveBusiness = async (member) => {
     refreshBusinessAffiliation(member.userId);
     return { success: true };
   } catch (err) {
-    return { error: err.message || "Could not leave the business" };
+    return { error: friendlyError(err) };
   }
 };
 

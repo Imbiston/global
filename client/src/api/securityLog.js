@@ -1,5 +1,6 @@
 import { get, push, ref, remove, set } from "firebase/database";
 import { db } from "../firebase";
+import { friendlyError } from "../helpers/errorMessages";
 
 const MAX_KEEP_DAYS = 90;
 const MAX_KEEP_MS = MAX_KEEP_DAYS * 24 * 60 * 60 * 1000;
@@ -50,7 +51,7 @@ export const clearSecurityLog = async (uid) => {
     await remove(ref(db, `postit/securityLog/${uid}`));
     return { success: true };
   } catch (e) {
-    return { error: e.message || String(e) };
+    return { error: friendlyError(e) };
   }
 };
 

@@ -50,6 +50,7 @@ import { ref, get } from "firebase/database";
 import { fetchProfile, isLoggedIn, logoutUser } from "../../helpers/authHelper";
 import { ColorModeContext } from "../../helpers/colorMode";
 import { useI18n } from "../../helpers/i18n";
+import { friendlyError } from "../../helpers/errorMessages";
 import { useAntiBot } from "../../helpers/antiBot";
 import { getAllPosts } from "../../api/posts";
 import { deleteAccount } from "../../api/users";
@@ -313,7 +314,7 @@ const SettingsView = () => {
     } catch (e) {
       setBackupStatus({
         severity: "error",
-        text: e.message || t("settings.backupFailed"),
+        text: friendlyError(e) || t("settings.backupFailed"),
       });
     }
   };
@@ -336,7 +337,7 @@ const SettingsView = () => {
     } catch (e) {
       setBackupStatus({
         severity: "error",
-        text: e.message || t("settings.importFailed"),
+        text: friendlyError(e) || t("settings.importFailed"),
       });
     }
   };
@@ -376,7 +377,7 @@ const SettingsView = () => {
     } catch (e) {
       setBackupStatus({
         severity: "error",
-        text: e.message || t("settings.keysSyncFailed"),
+        text: friendlyError(e) || t("settings.keysSyncFailed"),
       });
     }
   };
