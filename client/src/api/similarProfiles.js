@@ -58,12 +58,14 @@ export const getSimilarProfiles = async (uid, limit = 12) => {
   });
 
   const selected = ordered.slice(0, limit);
-  // Resolve the pseudo of the entries that only have a uid.
+  // Resolve the pseudo and @wouaffId for every entry so the similar-profiles
+  // band can show both to the right of the avatar.
   const resolved = await Promise.all(
     selected.map(async (entry) => {
-      if (entry.username) return entry;
       const p = await fetchProfile(entry.uid).catch(() => null);
-      return { ...entry, username: (p && p.pseudo) || "" };
+      const pseudo = entry.username || (p && p.pseudo) || "";
+      const wouaffId = (p && p.wouaffId) || "";
+      return { ...entry, username: pseudo, wouaffId };
     })
   );
   return resolved.filter((entry) => entry.username);

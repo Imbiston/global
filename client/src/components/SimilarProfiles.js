@@ -48,30 +48,48 @@ const SimilarProfiles = ({ uid }) => {
             minWidth: "max-content",
           }}
         >
-          {people.map((person, index) => (
+          {people.map((person) => (
             <Stack
               key={person.uid}
               component={Link}
               to={"/@" + person.username}
+              direction="row"
+              alignItems="center"
+              spacing={1}
               sx={{
-                width: 76,
+                width: 190,
                 flexShrink: 0,
                 textDecoration: "none",
                 color: "inherit",
+                borderRadius: 2,
+                cornerShape: "squircle",
+                px: 1,
+                py: 0.75,
+                "&:hover": { bgcolor: "action.hover" },
               }}
             >
               <UserAvatar
                 username={person.username}
-                width={56}
-                height={56}
+                width={44}
+                height={44}
               />
-              <Typography
-                variant="caption"
-                noWrap
-                sx={{ maxWidth: "100%", fontWeight: 600 }}
-              >
-                @{person.username}
-              </Typography>
+              <Stack spacing={0} sx={{ minWidth: 0, flex: 1 }}>
+                <Typography
+                  variant="body2"
+                  noWrap
+                  sx={{ fontWeight: 700, lineHeight: 1.2 }}
+                >
+                  {person.username}
+                </Typography>
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  noWrap
+                  sx={{ fontSize: 12.5, lineHeight: 1.2 }}
+                >
+                  @{(person.wouaffId || "").replace(/^@/, "") || person.username}
+                </Typography>
+              </Stack>
             </Stack>
           ))}
         </Box>
