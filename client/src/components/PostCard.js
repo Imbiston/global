@@ -87,7 +87,8 @@ import {
 } from "../engine/feedback";
 import { resolveTranslationLangs } from "../helpers/translationPrefs";
 import "./heart.css";
-import ContentDetails from "./ContentDetails";
+
+  import ContentDetails from "./ContentDetails";
 import PostContentBox from "./PostContentBox";
 import HorizontalStack from "./util/HorizontalStack";
 
