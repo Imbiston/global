@@ -6,7 +6,7 @@ import { useI18n } from "../../helpers/i18n";
 import { setPageTitle } from "../../helpers/pageTitle";
 import Loading from "../Loading";
 
-// Public page behind https://wouaff.web.app/img/<id> — displays an image
+// Public page behind https://glo-bal.vercel.app/img/<id> — displays an image
 // stored in RTDB (used when the link is opened directly, shared, etc.).
 const ImageView = () => {
   const { t } = useI18n();

@@ -352,7 +352,7 @@ const it = {
   "mod.report.reportsTitle": "Segnalazioni",
   "mod.report.empty": "Nessuna segnalazione in attesa.",
   "mod.posts.searchTitle": "Cerca un post per ID o link",
-  "mod.posts.searchPlaceholder": "ID post o https://wouaff.web.app/p/…",
+  "mod.posts.searchPlaceholder": "ID post o https://glo-bal.vercel.app/p/…",
   "mod.posts.open": "Apri",
   "mod.users.searchTitle": "Cerca un account per @username",
   "mod.user.suspendReasonPrompt": "Motivo della sospensione (facoltativo):",

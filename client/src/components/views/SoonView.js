@@ -6,7 +6,7 @@ import AuthBrandPanel from "../AuthBrandPanel";
 // Same layout as the login page: waiting text on the left, brand panel on
 // the right. The logo (tab icon and page) comes from the site URL, not from
 // a bundled file.
-const LOGO_URL = "https://wouaff.web.app/logo.png";
+const LOGO_URL = "https://glo-bal.vercel.app/logo.png";
 
 const SoonView = () => {
   const { t } = useI18n();

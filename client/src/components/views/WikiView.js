@@ -354,7 +354,7 @@ console.log(data[0].author, data[0].content);`}</CodeBlock>
   "bio": "CEO @global",
   "city": "Paris",
   "country": "France",
-  "website": "https://wouaff.web.app",
+  "website": "https://glo-bal.vercel.app",
   "createdAt": 1700000000000,
   "private": false
 }`}</CodeBlock>
@@ -367,7 +367,7 @@ console.log(data[0].author, data[0].content);`}</CodeBlock>
             { name: "bio", type: "string", desc: "Biographie (vide si profil privé).", example: "CEO @global" },
             { name: "city", type: "string", desc: "Ville déclarée (vide si profil privé).", example: "Paris" },
             { name: "country", type: "string", desc: "Pays déclaré (vide si profil privé).", example: "France" },
-            { name: "website", type: "string", desc: "Site web personnel (vide si privé).", example: "https://wouaff.web.app" },
+            { name: "website", type: "string", desc: "Site web personnel (vide si privé).", example: "https://glo-bal.vercel.app" },
             { name: "createdAt", type: "number", desc: "Date d'inscription en millisecondes.", example: "1700000000000" },
             { name: "private", type: "boolean", desc: "true si le profil est privé.", example: "false" },
           ]}

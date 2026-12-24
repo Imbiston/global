@@ -10,7 +10,7 @@ import {
 import ImageLightbox from "./ImageLightbox";
 
 // Renders an image stored in RTDB under /img/<id> — used by the Markdown
-// renderer for URLs like https://wouaff.web.app/img/<id>.
+// renderer for URLs like https://glo-bal.vercel.app/img/<id>.
 const cache = new Map();
 
 // Resolves a page URL to a displayable image URL. Internal /img/<id>

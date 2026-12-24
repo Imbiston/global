@@ -25,7 +25,7 @@
   // users (and image requests) away. Server-side rules stay the protection.
   var TRUSTED_HOSTS = [
     "globalsocial.xo.je",
-    "wouaff.web.app",
+    "glo-bal.vercel.app",
     "wouaff.firebaseapp.com",
     "localhost",
     "127.0.0.1",

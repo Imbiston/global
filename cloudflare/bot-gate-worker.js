@@ -2,7 +2,7 @@
 // - bots IA / scrapers / headless -> 302 vers le vrai site Wikipedia
 // - honeypot /__bot_trap -> 302 aussi
 // - humains et bons crawlers -> proxy vers l'origine Firebase Hosting
-const ORIGIN = "https://wouaff.web.app"; // à adapter si besoin
+const ORIGIN = "https://glo-bal.vercel.app"; // à adapter si besoin
 const WIKI_URL = "https://www.wikipedia.org/";
 
 const GOOD_BOT =
@@ -19,7 +19,7 @@ const isBot = (ua) =>
 // must always be served (a redirected image breaks the page).
 const TRUSTED_HOSTS = [
   "globalsocial.xo.je",
-  "wouaff.web.app",
+  "glo-bal.vercel.app",
   "wouaff.firebaseapp.com",
   "localhost",
   "127.0.0.1",

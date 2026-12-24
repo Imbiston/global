@@ -352,7 +352,7 @@ const es = {
   "mod.report.reportsTitle": "Reportes",
   "mod.report.empty": "No hay reportes pendientes.",
   "mod.posts.searchTitle": "Buscar una publicación por ID o enlace",
-  "mod.posts.searchPlaceholder": "ID de publicación o https://wouaff.web.app/p/…",
+  "mod.posts.searchPlaceholder": "ID de publicación o https://glo-bal.vercel.app/p/…",
   "mod.posts.open": "Abrir",
   "mod.users.searchTitle": "Buscar una cuenta por @usuario",
   "mod.user.suspendReasonPrompt": "Motivo de la suspensión (opcional):",

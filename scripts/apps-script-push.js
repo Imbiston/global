@@ -11,7 +11,7 @@
  */
 
 const PROPS = PropertiesService.getScriptProperties();
-const SITE = "https://wouaff.web.app";
+const SITE = "https://glo-bal.vercel.app";
 
 const b64url = (input) => {
   const encoded = Utilities.base64EncodeWebSafe(input);

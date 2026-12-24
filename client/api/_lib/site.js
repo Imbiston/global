@@ -13,7 +13,7 @@ const siteUrl = () =>
     ? "https://" + process.env.VERCEL_PROJECT_PRODUCTION_URL
     : process.env.VERCEL_URL
     ? "https://" + process.env.VERCEL_URL
-    : "https://wouaff.web.app");
+    : "https://glo-bal.vercel.app");
 
 // Reads a public path with a timeout (a hanging request must not hang the
 // function).

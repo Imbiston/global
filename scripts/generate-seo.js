@@ -16,7 +16,7 @@ const { getDatabase } = require("firebase-admin/database");
 
 const ROOT = path.resolve(__dirname, "..");
 const BUILD = path.join(ROOT, "client", "build");
-const SITE = "https://wouaff.web.app";
+const SITE = "https://glo-bal.vercel.app";
 const DATABASE_URL =
   process.env.FIREBASE_DATABASE_URL ||
   "https://wouaff-default-rtdb.europe-west1.firebasedatabase.app";

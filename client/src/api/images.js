@@ -11,8 +11,8 @@ const P = "postit";
 // markdown / external embed. Requires REACT_APP_IMGUR_CLIENT_ID (free at
 // api.imgur.com). If Imgur is not configured or fails, we fall back to
 // storing a compressed base64 copy in RTDB served at
-// https://wouaff.web.app/img/<id>.
-export const IMAGE_BASE_URL = "https://wouaff.web.app/i/";
+// https://glo-bal.vercel.app/img/<id>.
+export const IMAGE_BASE_URL = "https://glo-bal.vercel.app/i/";
 const IMGUR_API = "https://api.imgur.com/3/image";
 const IMGUR_CLIENT_ID = process.env.REACT_APP_IMGUR_CLIENT_ID || "";
 

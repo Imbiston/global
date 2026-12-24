@@ -2,7 +2,7 @@
 // route (title handled by PageTitleManager, description, canonical, Open
 // Graph, Twitter card and robots directives).
 
-export const SITE_URL = "https://wouaff.web.app";
+export const SITE_URL = "https://glo-bal.vercel.app";
 export const SITE_NAME = "Global";
 const DEFAULT_IMAGE = SITE_URL + "/logo.png";
 

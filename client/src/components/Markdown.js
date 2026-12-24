@@ -77,7 +77,7 @@ const MarkdownImage = ({ src, alt, gallery, postId }) => {
   const urls = gallery && gallery.length ? gallery : [src];
   const viewerIndex = Math.max(0, urls.indexOf(src));
 
-  // Internal images (wouaff.web.app/img/<id>) are stored as base64 in
+  // Internal images (glo-bal.vercel.app/img/<id>) are stored as base64 in
   // RTDB — render them through the loader component, not a plain <img>.
   if (src && imageIdFromUrl(src)) {
     return (
@@ -848,7 +848,7 @@ export const LinkEmbed = ({ href }) => {
   if (url.protocol !== "http:" && url.protocol !== "https:") return null;
   const host = url.hostname.replace(/^www\./, "");
   const isInternal =
-    host === "wouaff.web.app" ||
+    host === "glo-bal.vercel.app" ||
     host === "localhost" ||
     host === "127.0.0.1";
   const pathWithQuery = url.pathname + url.search;

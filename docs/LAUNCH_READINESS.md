@@ -37,7 +37,7 @@
       et améliore la récupération de compte).
 - [ ] Rate limits réels : ceux du client sont contournables.
 - [ ] Ancien serveur Express/Mongo (`server.js`, `controllers/`, `admin/`) :
-      non déployé sur wouaff.web.app ; si un jour il est mis en ligne, il faut
+      non déployé sur glo-bal.vercel.app ; si un jour il est mis en ligne, il faut
       corriger la fuite de hash de mot de passe (`populate("poster")`), passer
       `jsonwebtoken` en 9.x avec algorithme imposé, et protéger le panneau admin.
 - [ ] Mises à jour majeures des dépendances (`firebase@10`, `react-router@6.3`,

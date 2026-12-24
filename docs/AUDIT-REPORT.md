@@ -8,7 +8,7 @@ Méthode : revue de code statique (scan outil + analyse manuelle), vérification
 
 | Couche | Technologie | Déployé ? |
 |---|---|---|
-| Frontend | React 18 (Create React App), MUI 5, Phosphor icons, react-markdown 8 | Oui (Firebase Hosting `wouaff.web.app`) |
+| Frontend | React 18 (Create React App), MUI 5, Phosphor icons, react-markdown 8 | Oui (Firebase Hosting `glo-bal.vercel.app`) |
 | Auth | Firebase Authentication (email/mot de passe) | Oui |
 | Base de données | Firebase Realtime Database (`wouaff-default-rtdb`, europe-west1) | Oui |
 | Stockage fichiers | Firebase Storage (`post-images/{uid}/…`) | Oui |

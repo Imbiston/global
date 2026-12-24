@@ -1,6 +1,6 @@
 # Protection Cloudflare (vrai blocage côté serveur/edge)
 
-## Pourquoi pas `wouaff.web.app` ?
+## Pourquoi pas `glo-bal.vercel.app` ?
 Le DNS de `*.web.app` est géré par Google. Cloudflare ne peut donc **pas** se placer devant `https://wouaff.web.app`. Il faut un domaine que tu contrôles (ex. `colibri.xo.je`), proxé par Cloudflare, qui pointe vers le Hosting Firebase. Le gate JS actuel reste une deuxième couche sur `wouaff.web.app`.
 
 ## 1. Ajouter le domaine dans Firebase Hosting
@@ -24,7 +24,7 @@ Ajoute aussi une règle **Rate Limiting** (ex. 100 requêtes / minute / IP sur `
 
 ## 4. Déployer le Worker (gate UA serveur)
 Les fichiers sont dans `cloudflare/` :
-- `bot-gate-worker.js` : redirige bots IA / scrapers / headless et le honeypot `/__bot_trap` vers **https://www.wikipedia.org/**, sinon proxy vers `wouaff.web.app`.
+- `bot-gate-worker.js` : redirige bots IA / scrapers / headless et le honeypot `/__bot_trap` vers **https://www.wikipedia.org/**, sinon proxy vers `glo-bal.vercel.app`.
 - `wrangler.toml` : à adapter avec ton domaine et ton `zone_id` (visible dans Cloudflare → overview de la zone).
 
 ```bash

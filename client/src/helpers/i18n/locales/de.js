@@ -352,7 +352,7 @@ const de = {
   "mod.report.reportsTitle": "Meldungen",
   "mod.report.empty": "Keine offenen Meldungen.",
   "mod.posts.searchTitle": "Beitrag nach ID oder Link suchen",
-  "mod.posts.searchPlaceholder": "Beitrags-ID oder https://wouaff.web.app/p/…",
+  "mod.posts.searchPlaceholder": "Beitrags-ID oder https://glo-bal.vercel.app/p/…",
   "mod.posts.open": "Öffnen",
   "mod.users.searchTitle": "Konto nach @username suchen",
   "mod.user.suspendReasonPrompt": "Grund der Sperrung (optional):",

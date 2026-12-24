@@ -12,7 +12,7 @@ admin.initializeApp({
 });
 const db = admin.database();
 
-const SITE = "https://wouaff.web.app";
+const SITE = "https://glo-bal.vercel.app";
 const LOGO = `${SITE}/logo.png`;
 
 // Social-media crawlers that read Open Graph tags. Everyone else gets the
