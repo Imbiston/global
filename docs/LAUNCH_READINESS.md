@@ -57,9 +57,16 @@
 - Pas de cookies publicitaires ni de tracking.
 
 ### Reste à faire
-- [ ] **Identité de l'éditeur** : nom légal et adresse dans la Legal Notice
-      (obligatoire en France, LCEN). Actuellement "Global project, adresse sur
-      demande".
+- [ ] **Identité de l'éditeur (arbitrage LCEN)** : choix actuel = particulier sans
+      entreprise, publié sous le nom « Global », avec contact public et adresse
+      sur demande, sans nom/prénom ni adresse publique (voir `LegalView.js`).
+      Attention : l'article 6-III de la LCEN exige normalement le nom ou la
+      dénomination, l'adresse, le téléphone, l'e-mail et le directeur de la
+      publication. L'anonymat total n'est donc **pas strictement conforme** :
+      soit on assume ce choix pour un projet personnel non commercial, soit on
+      crée une entité (micro-entreprise / EURL / association) dont les
+      informations officielles sont publiques au registre mais pas affichées
+      telles quelles sur le site.
 - [ ] Responsabilités **DSA** : point de contact, notification de contenu
       illégal, motifs de modération, recours utilisateur, transparence.
 - [ ] Contrat de sous-traitance (DPA) avec Google Firebase, registre des

@@ -11,10 +11,11 @@
 - [ ] Règles RTDB et Storage déployées (`firebase deploy --only database,storage`)
 
 ## 2. Légal
-- [ ] Nom légal + adresse de l’éditeur dans les mentions légales
-- [ ] Contact de signalement / réclamation publié (et qui répond)
-- [ ] Pages Privacy / Terms / Cookies / Legal à jour
-- [ ] Consentement âge + CGU à l’inscription (déjà en place)
+- [x] Mentions légales : éditeur « Global » (particulier sans entreprise), contact public, adresse postale sur demande, nom réel volontairement non publié
+- [ ] Arbitrage LCEN / anonymat de l’éditeur : voir `docs/LAUNCH_READINESS.md` §2 (pseudonyme assumé ou création d’une entité)
+- [x] Contact de signalement / réclamation publié (`global.support@icloud.com`, à surveiller)
+- [x] Pages Privacy / Terms / Cookies / Legal à jour (DSA, RGPD, cookies, données, accessibilité)
+- [x] Consentement âge + CGU à l’inscription (déjà en place)
 
 ## 3. Données
 - [ ] Sauvegarde récente : `firebase database:get / --project wouaff --output backup-24.json`
