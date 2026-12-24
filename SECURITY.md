@@ -18,7 +18,7 @@ we investigate. We will credit you if you want, once a fix is released.
 
 ## Scope
 
-In scope: the web app at https://wouaff.web.app, its Firebase configuration
+In scope: the web app at https://glo-bal.vercel.app, its Firebase configuration
 (Realtime Database rules, Storage rules, Hosting headers) and the code in this
 repository.
 
@@ -33,4 +33,4 @@ pursue legal action for your research.
 
 ## Machine-readable contact
 
-See https://wouaff.web.app/.well-known/security.txt (RFC 9116).
+See https://glo-bal.vercel.app/.well-known/security.txt (RFC 9116).

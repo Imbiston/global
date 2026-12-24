@@ -15,13 +15,13 @@
 [![Stars](https://img.shields.io/github/stars/Imbiston/global?style=flat-square&logo=github&label=stars)](https://github.com/Imbiston/global/stargazers)
 [![Dernier commit](https://img.shields.io/github/last-commit/Imbiston/global?style=flat-square&label=dernier%20commit)](https://github.com/Imbiston/global/commits/main)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-1976D2?style=flat-square&logo=github)](SECURITY.md)
-[![Fait avec](https://img.shields.io/badge/fait%20avec-bleu%20%F0%9F%92%99-0D1117?style=flat-square)](https://wouaff.web.app)
+[![Fait avec](https://img.shields.io/badge/fait%20avec-bleu%20%F0%9F%92%99-0D1117?style=flat-square)](https://glo-bal.vercel.app)
 
 <br>
 
 | 🌐 Site | 📡 API publique | 📖 Wiki | 🛡️ Sécurité |
 | :---: | :---: | :---: | :---: |
-| **[wouaff.web.app](https://wouaff.web.app)** | **[`/api/v1`](docs/PUBLIC-API.md)** | **[Wiki (14 pages)](client/src/components/views/WikiView.js)** | **[SECURITY.md](SECURITY.md)** |
+| **[glo-bal.vercel.app](https://glo-bal.vercel.app)** | **[`/api/v1`](docs/PUBLIC-API.md)** | **[Wiki (14 pages)](client/src/components/views/WikiView.js)** | **[SECURITY.md](SECURITY.md)** |
 
 </div>
 
@@ -78,13 +78,13 @@ Lecture seule, sans clé pour les données déjà publiques, avec les mêmes rè
 
 ```bash
 # Derniers posts publics (filtres : id, author, q, sort, limit, offset, since, until, hasMedia)
-curl "https://wouaff.web.app/api/v1/posts?limit=10&sort=recent"
+curl "https://glo-bal.vercel.app/api/v1/posts?limit=10&sort=recent"
 
 # Profil public
-curl "https://wouaff.web.app/api/v1/profile?username=global"
+curl "https://glo-bal.vercel.app/api/v1/profile?username=global"
 
 # Statistiques agrégées (aucune identité)
-curl "https://wouaff.web.app/api/v1/stats"
+curl "https://glo-bal.vercel.app/api/v1/stats"
 ```
 
 Documentation complète : [`docs/PUBLIC-API.md`](docs/PUBLIC-API.md).
@@ -150,9 +150,9 @@ Les contributions, corrections et idées sont bienvenues : ouvre une *issue* ou 
 
 <div align="center">
 
-<img src="logo.png" alt="Logo Global" width="56" />
+<img src="docs/assets/logo.png" alt="Logo Global" width="56" />
 
 **Global** · construit avec React, Firebase et beaucoup de bleu 💙  
-[Retour en haut](#global) · [wouaff.web.app](https://wouaff.web.app)
+[Retour en haut](#global) · [glo-bal.vercel.app](https://glo-bal.vercel.app)
 
 </div>
