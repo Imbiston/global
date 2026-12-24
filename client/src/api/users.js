@@ -882,7 +882,7 @@ const signup = async (user) => {
       } catch (cleanupErr) {
         console.log("Could not delete the incomplete account", cleanupErr);
       }
-      return { error: friendlyAuthError(initErr) };
+      return { error: friendlyError(initErr) };
     }
 
     // Send the verification email once the account is consistent. Failure
@@ -1078,7 +1078,7 @@ const loginWithGoogle = async () => {
         });
       } catch (profileErr) {
         await remove(ref(db, claimedKey)).catch(() => {});
-        return { error: friendlyAuthError(profileErr) };
+        return { error: friendlyError(profileErr) };
       }
       // Same legal consent record as a normal signup (best effort).
       try {
