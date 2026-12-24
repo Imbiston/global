@@ -40,11 +40,18 @@ const SimilarProfiles = ({ uid }) => {
       <Typography variant="subtitle2" sx={{ fontWeight: 800, px: 2, mb: 1 }}>
         {t("profile.similarAccounts")}
       </Typography>
-      <Box sx={{ overflowX: "auto", scrollbarWidth: "none", "&::-webkit-scrollbar": { display: "none" } }}>
+      <Box
+        sx={{
+          overflowX: "auto",
+          px: 2,
+          scrollbarWidth: "none",
+          "&::-webkit-scrollbar": { display: "none" },
+        }}
+      >
         <Box
           sx={{
             display: "flex",
-            gap: 1,
+            gap: 0.25,
             minWidth: "max-content",
           }}
         >
@@ -55,15 +62,15 @@ const SimilarProfiles = ({ uid }) => {
               to={"/@" + person.username}
               direction="row"
               alignItems="center"
-              spacing={1}
+              spacing={0.75}
               sx={{
-                width: 190,
+                width: 180,
                 flexShrink: 0,
                 textDecoration: "none",
                 color: "inherit",
                 borderRadius: 2,
                 cornerShape: "squircle",
-                px: 1,
+                px: 0.75,
                 py: 0.75,
                 "&:hover": { bgcolor: "action.hover" },
               }}
