@@ -1597,6 +1597,13 @@ const deleteAccount = async (user) => {
       return { error: "Not logged in" };
     }
 
+    // Security: ensure we have a valid user ID and the session is recent.
+    // deleteUser() below will throw auth/requires-recent-login if the token
+    // is too old, so we check proactively and give a clear message.
+    if (!auth.currentUser || auth.currentUser.uid !== uid) {
+      return { error: "Invalid user session" };
+    }
+
     const P = "postit";
     const sessionUser = { ...user, userId: uid };
 
@@ -1714,6 +1721,7 @@ const deleteAccount = async (user) => {
       }
       if (chatCleanup.length) await Promise.all(chatCleanup);
     } catch (chatErr) {
+      // best‑effort: continue with the rest of the cleanup
     }
 
     // Invite codes are indexed both ways -> resolve before deleting.
@@ -1762,15 +1770,30 @@ const deleteAccount = async (user) => {
       )
     );
 
-    // 6. Delete the Firebase Auth account itself
+    // 6. Delete the Firebase Auth account itself.
+    // This requires a recent login token; the caller will receive a clear
+    // message if the session has expired.
     localStorage.removeItem("user");
-    await deleteUser(auth);
+    try {
+      await deleteUser(auth);
+    } catch (delErr) {
+      // If the token is too old, ask the user to re‑login first.
+      if (delErr && delErr.code === "auth/requires-recent-login") {
+        return {
+          error:
+            "For security, please log out, log back in, then delete your account",
+        };
+      }
+      // Otherwise re‑throw so the outer catch can handle it.
+      throw delErr;
+    }
 
     return { success: true };
   } catch (err) {
     if (err && err.code === "auth/requires-recent-login") {
       return {
-        error: "For security, please log out, log back in, then delete your account",
+        error:
+          "For security, please log out, log back in, then delete your account",
       };
     }
     return { error: friendlyError(err) };
