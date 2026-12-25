@@ -19,7 +19,6 @@ import ErrorAlert from "../ErrorAlert";
 import Logo from "../Logo";
 import { fetchProfile, loginUser } from "../../helpers/authHelper";
 import { useAntiBot } from "../../helpers/antiBot";
-import Copyright from "../Copyright";
 import AuthBrandPanel from "../AuthBrandPanel";
 import { useI18n } from "../../helpers/i18n";
 
@@ -396,7 +395,6 @@ const LoginView = () => {
             },
           }}
         >
-          <Copyright />
         </Box>
       </Box>
 

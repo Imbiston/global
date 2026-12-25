@@ -15,7 +15,6 @@ import { auth } from "../../firebase";
 import { fetchProfile, loginUser } from "../../helpers/authHelper";
 import { AFTER_VERIFY_KEY } from "../EmailVerificationGate";
 import { useNavigate, Link as RouterLink } from "react-router-dom";
-import Copyright from "../Copyright";
 import ErrorAlert from "../ErrorAlert";
 import Logo from "../Logo";
 import AuthBrandPanel from "../AuthBrandPanel";
@@ -361,7 +360,6 @@ const SignupView = () => {
             },
           }}
         >
-          <Copyright />
         </Box>
       </Box>
 

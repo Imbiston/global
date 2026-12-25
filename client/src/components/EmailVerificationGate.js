@@ -27,7 +27,6 @@ import {
 } from "../api/users";
 import { useI18n } from "../helpers/i18n";
 import AuthBrandPanel from "./AuthBrandPanel";
-import Copyright from "./Copyright";
 import Loading from "./Loading";
 import Logo from "./Logo";
 
@@ -350,7 +349,6 @@ export const VerifyEmailScreen = ({ onVerified, onExpired, expired = false }) =>
             },
           }}
         >
-          <Copyright />
         </Box>
       </Box>
 
