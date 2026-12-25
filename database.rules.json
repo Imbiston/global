@@ -104,6 +104,14 @@
         "isAdmin": {
           ".write": "auth != null && (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2')",
           ".validate": "newData.isBoolean()"
+        },
+        "emailVerified": {
+          ".write": "auth != null && (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2' || (auth.uid === $uid && ((!data.exists() && newData.val() === false) || (auth.token.email_verified == true && newData.val() === true))))",
+          ".validate": "newData.isBoolean()"
+        },
+        "verificationExpiresAt": {
+          ".write": "auth != null && (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2' || (auth.uid === $uid && (!newData.exists() || (newData.isNumber() && newData.val() > now && newData.val() <= now + 86400000 + 300000))))",
+          ".validate": "!newData.exists() || (newData.isNumber() && newData.val() <= now + 86400000 + 300000)"
         }
       }
     },
@@ -111,7 +119,7 @@
       ".read": true,
       "$id": {
         ".read": true,
-        ".write": "auth != null && (\n          (!data.exists() && newData.val() === auth.uid) ||\n          (!newData.exists() && data.val() === auth.uid) ||\n          (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2')\n        )",
+        ".write": "auth != null && (\n          (!data.exists() && newData.val() === auth.uid) ||\n          (!newData.exists() && data.val() === auth.uid) ||\n          (data.exists() && newData.exists() && newData.val() === auth.uid && data.val() !== auth.uid && root.child('profils').child(data.val()).child('emailVerified').val() !== true && root.child('profils').child(data.val()).child('verificationExpiresAt').exists() && root.child('profils').child(data.val()).child('verificationExpiresAt').val() < now) ||\n          (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2')\n        )",
         ".validate": "!newData.exists() || (newData.isString() && newData.val().length > 0 && newData.val().length <= 128 && $id.matches(/^@[a-z0-9._%-]{1,40}$/) && !$id.toLowerCase().matches(/^@(home|search|messages|notifications|saved|following|settings|tag|tags|p|posts|i|img|embed|login|signup|privacy|terms|cookies|legal|admin|users|profile|colibri\\-plus|plus|explore|trending|me)$/) && (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2' || newData.val() === auth.uid))"
       }
     },

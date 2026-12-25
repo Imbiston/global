@@ -18,7 +18,9 @@ import PrivateRoute from "./components/PrivateRoute";
 import Loading from "./components/Loading";
 import CookieConsent from "./components/CookieConsent";
 import UpdateNotifier from "./components/UpdateNotifier";
-import EmailVerificationGate from "./components/EmailVerificationGate";
+import EmailVerificationGate, {
+  VerifyEmailRedirect,
+} from "./components/EmailVerificationGate";
 import OnboardingDialog from "./components/OnboardingDialog";
 import ExternalLinkGuard from "./components/ExternalLinkGuard";
 import ErrorBoundary from "./components/ErrorBoundary";
@@ -257,7 +259,7 @@ function App() {
             <Route path="/i/:id" element={<ImageView />} />
             <Route
               path="/verify-email"
-              element={<Navigate to="/" replace />}
+              element={<VerifyEmailRedirect />}
             />
             <Route
               path="/create"

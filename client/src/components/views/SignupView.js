@@ -11,7 +11,9 @@ import {
 } from "@mui/material";
 import React, { useState } from "react";
 import { signup, loginWithGoogle } from "../../api/users";
+import { auth } from "../../firebase";
 import { fetchProfile, loginUser } from "../../helpers/authHelper";
+import { AFTER_VERIFY_KEY } from "../EmailVerificationGate";
 import { useNavigate, Link as RouterLink } from "react-router-dom";
 import Copyright from "../Copyright";
 import ErrorAlert from "../ErrorAlert";
@@ -64,9 +66,9 @@ const SignupView = () => {
       setServerError(data.error);
     } else {
       loginUser(data);
-      // Configure the account (profile, interests, follows) right away;
-      // the email confirmation gate still applies.
-      navigate("/setup");
+      // Email verification comes immediately after signup, before setup.
+      sessionStorage.setItem(AFTER_VERIFY_KEY, "/setup");
+      navigate("/verify-email");
     }
   };
 
@@ -80,7 +82,13 @@ const SignupView = () => {
     }
     loginUser(data);
     const profile = await fetchProfile(data.userId).catch(() => null);
-    navigate(profile && profile.onboarded === true ? "/" : "/setup");
+    const dest = profile && profile.onboarded === true ? "/" : "/setup";
+    if (!auth.currentUser || !auth.currentUser.emailVerified) {
+      sessionStorage.setItem(AFTER_VERIFY_KEY, dest);
+      navigate("/verify-email");
+    } else {
+      navigate(dest);
+    }
   };
 
   const validate = () => {

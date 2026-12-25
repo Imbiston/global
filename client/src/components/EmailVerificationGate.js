@@ -1,22 +1,67 @@
-import { Alert, Button, Card, Container, Stack, Typography } from "@mui/material";
-import React, { useEffect, useState } from "react";
-import { onAuthStateChanged, sendEmailVerification, signOut } from "firebase/auth";
-import { auth } from "../firebase";
+import {
+  Alert,
+  Box,
+  Button,
+  Divider,
+  Link,
+  Stack,
+  Typography,
+} from "@mui/material";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  onAuthStateChanged,
+  sendEmailVerification,
+  signOut,
+} from "firebase/auth";
+import { ref, update } from "firebase/database";
+import {
+  Link as RouterLink,
+  Navigate,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
+import { auth, db } from "../firebase";
+import {
+  getVerificationDeadline,
+  purgeUnverifiedAccount,
+} from "../api/users";
 import { useI18n } from "../helpers/i18n";
+import AuthBrandPanel from "./AuthBrandPanel";
+import Copyright from "./Copyright";
 import Loading from "./Loading";
 import Logo from "./Logo";
 
-// Waiting screen shown after signup (and to any signed-in account whose
-// email is not verified yet). It polls Firebase so the app unlocks by
-// itself once the link is clicked, then forces a fresh ID token so the
-// database rules see email_verified = true.
-export const VerifyEmailScreen = ({ onVerified }) => {
+export const AFTER_VERIFY_KEY = "Global:afterVerify";
+
+const formatRemaining = (ms) => {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${pad(h)}:${pad(m)}:${pad(s)}`;
+};
+
+// Waiting screen shown right after signup (and to any signed-in account whose
+// email is not verified yet). Same two-column layout as login/signup:
+// verification request on the left, blue brand panel on the right.
+// It polls Firebase so the app unlocks by itself once the link is clicked,
+// then forces a fresh ID token so the database rules see email_verified = true.
+export const VerifyEmailScreen = ({ onVerified, onExpired, expired = false }) => {
   const { t } = useI18n();
+  const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
   const [severity, setSeverity] = useState("info");
   const [busy, setBusy] = useState(false);
   const [cooldown, setCooldown] = useState(0);
+  const [deadline, setDeadline] = useState(null);
+  const [now, setNow] = useState(Date.now());
+  const purgingRef = useRef(false);
+  const onVerifiedRef = useRef(onVerified);
+  const onExpiredRef = useRef(onExpired);
+  onVerifiedRef.current = onVerified;
+  onExpiredRef.current = onExpired;
 
   useEffect(() => {
     const user = auth.currentUser;
@@ -30,19 +75,44 @@ export const VerifyEmailScreen = ({ onVerified }) => {
   }, [cooldown]);
 
   useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
     const check = async () => {
       const user = auth.currentUser;
-      if (!user) return;
+      if (!user || cancelled) return;
       try {
         await user.reload();
       } catch (e) {
         return;
       }
-      if (!cancelled && user.emailVerified) {
+      if (cancelled) return;
+      if (user.emailVerified) {
         // Refresh the token: rules check auth.token.email_verified.
         await user.getIdToken(true).catch(() => {});
-        if (!cancelled) onVerified();
+        // The address is confirmed: free the profile from the 24h deadline.
+        await update(ref(db, `profils/${user.uid}`), {
+          emailVerified: true,
+          verificationExpiresAt: null,
+        }).catch(() => {});
+        if (!cancelled) {
+          const dest = sessionStorage.getItem(AFTER_VERIFY_KEY) || "/setup";
+          sessionStorage.removeItem(AFTER_VERIFY_KEY);
+          onVerifiedRef.current?.(dest);
+        }
+        return;
+      }
+
+      const expires = await getVerificationDeadline(user);
+      if (cancelled) return;
+      setDeadline(expires);
+      if (expires && Date.now() >= expires && !purgingRef.current) {
+        purgingRef.current = true;
+        onExpiredRef.current?.();
+        await purgeUnverifiedAccount();
       }
     };
     check();
@@ -51,7 +121,7 @@ export const VerifyEmailScreen = ({ onVerified }) => {
       cancelled = true;
       clearInterval(interval);
     };
-  }, [onVerified]);
+  }, []);
 
   const resend = async () => {
     if (!auth.currentUser) return;
@@ -81,67 +151,262 @@ export const VerifyEmailScreen = ({ onVerified }) => {
       await signOut(auth);
     } finally {
       localStorage.removeItem("user");
+      sessionStorage.removeItem(AFTER_VERIFY_KEY);
     }
   };
 
+  const remaining = deadline ? Math.max(0, deadline - now) : null;
+  const urgent = remaining !== null && remaining < 60 * 60 * 1000;
+
   return (
-    <Container maxWidth="sm" sx={{ py: 8 }}>
-      <Card sx={{ p: 3 }}>
-        <Stack spacing={2} alignItems="center" textAlign="center">
-          <Logo height={64} />
-          <Typography variant="h5" sx={{ fontWeight: 800 }}>
-            {t("emailGate.title")}
-          </Typography>
-          <Typography color="text.secondary">
-            {t("emailGate.sentTo")} <b>{email || t("emailGate.yourAddress")}</b>.{" "}
-            {t("emailGate.unlockHint")}
-          </Typography>
-          {message && (
-            <Alert severity={severity} sx={{ width: "100%", textAlign: "left" }}>
-              {message}
-            </Alert>
-          )}
-          <Stack
-            direction={{ xs: "column", sm: "row" }}
-            spacing={1}
-            sx={{ width: "100%" }}
+    <Box
+      component="main"
+      sx={{
+        minHeight: "100dvh",
+        display: "flex",
+        width: "100%",
+        "& a": { color: "primary.main" },
+      }}
+    >
+      <Box
+        sx={{
+          flex: 1,
+          minWidth: 0,
+          display: "flex",
+          position: "relative",
+          alignItems: "center",
+          justifyContent: "center",
+          px: { xs: 2, sm: 5 },
+          py: 4,
+          overflowY: "auto",
+        }}
+      >
+        <Box sx={{ width: "100%", maxWidth: 420, mx: "auto" }}>
+          <Box
+            sx={{
+              display: { xs: "block", md: "none" },
+              textAlign: "center",
+              mb: 2,
+            }}
           >
-            <Button
-              fullWidth
-              variant="outlined"
-              onClick={resend}
-              disabled={busy || cooldown > 0}
+            <RouterLink to="/">
+              <Logo height={64} />
+            </RouterLink>
+          </Box>
+
+          <Stack spacing={0.75} sx={{ mb: 3 }}>
+            <Typography
+              variant="h2"
+              sx={{
+                fontFamily: '"Lexend", sans-serif',
+                fontWeight: 800,
+                lineHeight: 1.1,
+                fontSize: { xs: 34, sm: 44, md: 50 },
+              }}
             >
-              {cooldown > 0
-                ? t("emailGate.resendIn", { seconds: cooldown })
-                : t("emailGate.resend")}
-            </Button>
+              {expired ? t("emailGate.expiredTitle") : t("emailGate.title")}
+            </Typography>
+            <Typography
+              variant="h5"
+              color="text.secondary"
+              sx={{
+                fontWeight: 400,
+                lineHeight: 1.35,
+                fontSize: { xs: 17, sm: 20, md: 22 },
+              }}
+            >
+              {expired
+                ? t("emailGate.expiredDesc")
+                : t("emailGate.sentSubtitle")}
+            </Typography>
           </Stack>
-          <Button size="small" color="inherit" onClick={logout} disabled={busy}>
-            {t("emailGate.useAnotherAccount")}
-          </Button>
-        </Stack>
-      </Card>
-    </Container>
+
+          {!expired && (
+            <Stack spacing={2}>
+              <Typography variant="body1" sx={{ fontSize: 17 }}>
+                {t("emailGate.sentTo")} <b>{email || t("emailGate.yourAddress")}</b>.{" "}
+                {t("emailGate.unlockHint")}
+              </Typography>
+
+              {remaining !== null && (
+                <Alert severity={urgent ? "warning" : "info"}>
+                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                    {t("emailGate.deadlineHint")}
+                  </Typography>
+                  <Typography
+                    variant="body2"
+                    sx={{ fontWeight: 800, fontVariantNumeric: "tabular-nums" }}
+                  >
+                    {t("emailGate.expiresIn", {
+                      time: formatRemaining(remaining),
+                    })}
+                  </Typography>
+                </Alert>
+              )}
+
+              {message && <Alert severity={severity}>{message}</Alert>}
+
+              <Button
+                fullWidth
+                variant="contained"
+                onClick={resend}
+                disabled={busy || cooldown > 0}
+                sx={{
+                  py: 1.2,
+                  borderRadius: 999,
+                  fontWeight: 700,
+                  textTransform: "none",
+                }}
+              >
+                {cooldown > 0
+                  ? t("emailGate.resendIn", { seconds: cooldown })
+                  : t("emailGate.resend")}
+              </Button>
+
+              <Divider
+                sx={{
+                  color: "text.secondary",
+                  "&::before, &::after": { borderTopColor: "currentColor" },
+                }}
+              >
+                {t("login.or")}
+              </Divider>
+
+              <Button
+                fullWidth
+                variant="outlined"
+                onClick={logout}
+                disabled={busy}
+                sx={{
+                  py: 1.1,
+                  borderRadius: 999,
+                  fontWeight: 700,
+                  textTransform: "none",
+                }}
+              >
+                {t("emailGate.useAnotherAccount")}
+              </Button>
+            </Stack>
+          )}
+
+          {expired && (
+            <Stack spacing={2}>
+              <Button
+                fullWidth
+                variant="contained"
+                component={RouterLink}
+                to="/signup"
+                sx={{
+                  py: 1.2,
+                  borderRadius: 999,
+                  fontWeight: 700,
+                  textTransform: "none",
+                }}
+              >
+                {t("auth.signup")}
+              </Button>
+              <Button
+                fullWidth
+                variant="outlined"
+                component={RouterLink}
+                to="/login"
+                sx={{
+                  py: 1.1,
+                  borderRadius: 999,
+                  fontWeight: 700,
+                  textTransform: "none",
+                }}
+              >
+                {t("auth.login")}
+              </Button>
+            </Stack>
+          )}
+
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            sx={{ textAlign: "center", mt: 2.5 }}
+          >
+            {t("signup.haveAccount")}{" "}
+            <Link
+              component={RouterLink}
+              to="/login"
+              sx={{ fontWeight: 700, color: "#1976d2" }}
+            >
+              {t("auth.login")}
+            </Link>
+          </Typography>
+        </Box>
+
+        <Box
+          sx={{
+            position: "absolute",
+            bottom: 16,
+            left: { xs: 16, sm: 40 },
+            "& .MuiTypography-root": {
+              fontSize: 11,
+              color: "text.disabled",
+              lineHeight: 1.2,
+            },
+          }}
+        >
+          <Copyright />
+        </Box>
+      </Box>
+
+      <AuthBrandPanel />
+    </Box>
   );
 };
 
 // Blocks every route while the signed-in account has an unverified email.
 const EmailVerificationGate = ({ children }) => {
+  const navigate = useNavigate();
+  const location = useLocation();
   const [state, setState] = useState("checking");
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      setState(!user || user.emailVerified ? "ok" : "unverified");
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        setState((s) => (s === "expired" ? s : "ok"));
+        return;
+      }
+      await user.reload().catch(() => {});
+      setState(user.emailVerified ? "ok" : "unverified");
     });
     return unsubscribe;
   }, []);
 
+  useEffect(() => {
+    if (state !== "unverified" || location.pathname === "/verify-email") return;
+    sessionStorage.setItem(
+      AFTER_VERIFY_KEY,
+      location.pathname + location.search || "/setup"
+    );
+    navigate("/verify-email", { replace: true });
+  }, [state, location.pathname, location.search, navigate]);
+
   if (state === "checking") return <Loading minHeight="60vh" />;
-  if (state === "unverified") {
-    return <VerifyEmailScreen onVerified={() => setState("ok")} />;
+  if (state === "unverified" || state === "expired") {
+    return (
+      <VerifyEmailScreen
+        expired={state === "expired"}
+        onExpired={() => setState("expired")}
+        onVerified={(dest) => {
+          setState("ok");
+          navigate(dest || "/setup", { replace: true });
+        }}
+      />
+    );
   }
   return children;
+};
+
+// Fallback for already-verified visitors landing directly on /verify-email.
+export const VerifyEmailRedirect = () => {
+  const dest = sessionStorage.getItem(AFTER_VERIFY_KEY) || "/";
+  sessionStorage.removeItem(AFTER_VERIFY_KEY);
+  return <Navigate to={dest} replace />;
 };
 
 export default EmailVerificationGate;

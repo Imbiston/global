@@ -29,7 +29,7 @@ import {
   loginUser,
   profileToUser,
 } from "../../helpers/authHelper";
-import { getRecommendedUsers, uidForPseudo, updateUser } from "../../api/users";
+import { getRecommendedUsers, isPseudoAvailable, updateUser } from "../../api/users";
 import { getAllPosts } from "../../api/posts";
 import {
   cleanIdentifierInput,
@@ -187,8 +187,8 @@ const SetupView = ({ demo = false }) => {
       return;
     }
 
-    const owner = await uidForPseudo(value).catch(() => null);
-    if (owner && owner !== uid) {
+    const available = await isPseudoAvailable(value, uid).catch(() => false);
+    if (!available) {
       setIdentifierTaken(true);
       setShakeSignal((s) => s + 1);
       return;

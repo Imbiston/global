@@ -1,6 +1,6 @@
 import { Box, InputAdornment, TextField } from "@mui/material";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { uidForPseudo } from "../api/users";
+import { isPseudoAvailable } from "../api/users";
 import {
   cleanIdentifierInput,
   isValidIdentifier,
@@ -51,9 +51,11 @@ const IdentifierField = ({
 
     let cancelled = false;
     const timer = setTimeout(async () => {
-      const owner = await uidForPseudo(clean).catch(() => null);
+      const available = await isPseudoAvailable(clean, currentUid).catch(
+        () => true
+      );
       if (cancelled) return;
-      const isTaken = Boolean(owner && owner !== currentUid);
+      const isTaken = !available;
       setTaken(isTaken);
       onUnavailableRef.current?.(isTaken);
       if (isTaken) triggerShake();

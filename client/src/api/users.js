@@ -6,6 +6,7 @@ import {
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signOut,
 } from "firebase/auth";
 import {
   ref,
@@ -67,6 +68,52 @@ import { IDENTIFIER_REGEX, cleanIdentifierInput } from "../helpers/identifier";
 export const uidForPseudo = async (pseudo) => {
   const snap = await get(ref(db, "wouaffIds/" + pseudoToKey(pseudo)));
   return snap.exists() ? snap.val() : null;
+};
+
+// Unverified accounts have 24h to confirm their email. After that their
+// identifier is released so somebody else can register it.
+export const VERIFY_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+export const getVerificationDeadline = async (user) => {
+  if (!user) return null;
+  try {
+    const snap = await get(
+      ref(db, `profils/${user.uid}/verificationExpiresAt`)
+    );
+    if (snap.exists() && typeof snap.val() === "number") return snap.val();
+    // Accounts created before the expiry field existed: use Auth creation time.
+    const created = user.metadata && Date.parse(user.metadata.creationTime);
+    if (Number.isFinite(created)) return created + VERIFY_WINDOW_MS;
+  } catch (e) {
+    return null;
+  }
+  return null;
+};
+
+const isAbandonedClaim = async (ownerUid) => {
+  if (!ownerUid) return true;
+  try {
+    const snap = await get(ref(db, `profils/${ownerUid}`));
+    if (!snap.exists()) return true;
+    const profile = snap.val() || {};
+    // A verified account keeps its identifier forever.
+    if (profile.emailVerified === true) return false;
+    if (typeof profile.verificationExpiresAt === "number") {
+      return profile.verificationExpiresAt < Date.now();
+    }
+    if (typeof profile.createdAt === "number") {
+      return profile.createdAt + VERIFY_WINDOW_MS < Date.now();
+    }
+  } catch (e) {
+    return false;
+  }
+  return false;
+};
+
+export const isPseudoAvailable = async (pseudo, uid) => {
+  const owner = await uidForPseudo(pseudo);
+  if (!owner || owner === uid) return true;
+  return isAbandonedClaim(owner);
 };
 
 // The username index changes rarely — cache it so user lists, search and
@@ -744,7 +791,7 @@ const signup = async (user) => {
       const base = ("user" + Math.random().toString(36).slice(2, 7)).slice(0, 30);
       pseudo = base;
       let n = 0;
-      while (await uidForPseudo(pseudo)) {
+      while (!(await isPseudoAvailable(pseudo, null))) {
         n += 1;
         pseudo = (base.slice(0, 26) + n).slice(0, 30);
       }
@@ -777,7 +824,7 @@ const signup = async (user) => {
       };
     }
 
-    if (await uidForPseudo(pseudo)) {
+    if (!(await isPseudoAvailable(pseudo, null))) {
       return { error: "Username is already taken" };
     }
 
@@ -807,6 +854,8 @@ const signup = async (user) => {
       status: "offline",
       createdAt: now,
       lastSeen: now,
+      emailVerified: false,
+      verificationExpiresAt: now + VERIFY_WINDOW_MS,
     };
 
     // The pseudo is claimed atomically first (the rules only allow creating
@@ -814,6 +863,10 @@ const signup = async (user) => {
     // claim back and deletes the Auth account, so an interrupted signup can
     // never leave inconsistent data behind.
     const idKey = "wouaffIds/" + pseudoToKey(pseudo);
+    const existingOwner = await uidForPseudo(pseudo);
+    const allowTakeover = Boolean(
+      existingOwner && (await isAbandonedClaim(existingOwner))
+    );
     let claimed = false;
     try {
       // Same token-lag retry as the profile write below.
@@ -821,7 +874,9 @@ const signup = async (user) => {
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
           claim = await runTransaction(ref(db, idKey), (current) =>
-            current === null ? uid : undefined
+            current === null || (allowTakeover && current !== uid)
+              ? uid
+              : undefined
           );
           break;
         } catch (claimErr) {
@@ -1024,19 +1079,35 @@ const loginWithGoogle = async () => {
       let tokenRetried = false;
       for (let attempt = 0; attempt < 5 && !claimedKey; attempt++) {
         const key = "wouaffIds/" + pseudoToKey(candidate);
+        if (!(await isPseudoAvailable(candidate, uid))) {
+          candidate = (rootName.slice(0, 26) + (attempt + 1)).slice(0, 30);
+          continue;
+        }
+        const existingOwner = await uidForPseudo(candidate);
+        const allowTakeover = Boolean(
+          existingOwner &&
+            existingOwner !== uid &&
+            (await isAbandonedClaim(existingOwner))
+        );
         let claim;
         try {
           claim = await runTransaction(ref(db, key), (current) =>
-            current === null ? uid : undefined
+            current === null || (allowTakeover && current !== uid)
+              ? uid
+              : undefined
           );
         } catch (claimErr) {
-          if (
-            !tokenRetried &&
-            /permission_denied/i.test((claimErr && claimErr.message) || "")
-          ) {
+          const denied = /permission_denied/i.test(
+            (claimErr && claimErr.message) || ""
+          );
+          if (denied && !tokenRetried) {
             tokenRetried = true;
             await new Promise((resolve) => setTimeout(resolve, 800));
             attempt -= 1;
+            continue;
+          }
+          if (denied) {
+            candidate = (rootName.slice(0, 26) + (attempt + 1)).slice(0, 30);
             continue;
           }
           throw claimErr;
@@ -1064,6 +1135,8 @@ const loginWithGoogle = async () => {
         [`/profils/${uid}/status`]: "offline",
         [`/profils/${uid}/createdAt`]: now,
         [`/profils/${uid}/lastSeen`]: now,
+        [`/profils/${uid}/emailVerified`]: false,
+        [`/profils/${uid}/verificationExpiresAt`]: now + VERIFY_WINDOW_MS,
       };
       try {
         try {
@@ -1341,8 +1414,7 @@ const updateUser = async (user, data) => {
           return { error: "Username cannot contain a URL" };
         }
 
-        const existing = await uidForPseudo(newPseudo);
-        if (existing && existing !== uid) {
+        if (!(await isPseudoAvailable(newPseudo, uid))) {
           return { error: "Username is already taken" };
         }
 
@@ -1705,6 +1777,54 @@ const deleteAccount = async (user) => {
   }
 };
 
+// Called when an unverified account reaches its 24h deadline: remove the
+// Firebase Auth user and its public data, freeing the identifier for others.
+const purgeUnverifiedAccount = async () => {
+  const user = auth.currentUser;
+  if (!user) return { success: true };
+  const uid = user.uid;
+  try {
+    const profile = await fetchProfile(uid).catch(() => null);
+    const pseudo = profile && profile.pseudo;
+    let claimStillOurs = false;
+    if (pseudo) {
+      const owner = await uidForPseudo(pseudo).catch(() => null);
+      claimStillOurs = owner === uid;
+    }
+
+    const paths = [
+      `profils/${uid}`,
+      `postit/pubkeys/${uid}`,
+      `postit/pubkeyHistory/${uid}`,
+      `postit/e2eKeys/${uid}`,
+      `postit/privateUids/${uid}`,
+      `postit/notifications/${uid}`,
+      `postit/pushTokens/${uid}`,
+      `postit/inviteCodes/byUid/${uid}`,
+      `postit/inviteCodes/attributions/${uid}`,
+      `postit/certificationRequests/${uid}`,
+      `postit/subscriptionTier/${uid}`,
+    ];
+    if (claimStillOurs && pseudo) {
+      paths.push(`wouaffIds/${pseudoToKey(pseudo)}`);
+    }
+    await Promise.all(paths.map((path) => remove(ref(db, path)).catch(() => {})));
+    try {
+      await deleteUser(user);
+    } catch (e) {
+      // If re-authentication is required, at least end the session: the
+      // abandoned claim can still be taken over by the database rules.
+      await signOut(auth).catch(() => {});
+    }
+    localStorage.removeItem("user");
+    return { success: true };
+  } catch (err) {
+    await signOut(auth).catch(() => {});
+    localStorage.removeItem("user");
+    return { success: false, error: friendlyError(err) };
+  }
+};
+
 export {
   signup,
   login,
@@ -1719,6 +1839,7 @@ export {
   updatePrivacy,
   setPinnedPost,
   deleteAccount,
+  purgeUnverifiedAccount,
   applyForCertification,
   reviewCertificationRequest,
   revokeCertification,
