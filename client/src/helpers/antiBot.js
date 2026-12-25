@@ -10,7 +10,7 @@
 
 import { useRef, useState } from "react";
 
-const DIFFICULTY = 3; // number of leading hex zeros
+const DIFFICULTY = 3; // number of leading hex zeros (~4k SHA-256 on average)
 const MIN_DELAY_MS = 1200;
 
 const sha256 = async (text) => {
@@ -26,21 +26,20 @@ const sha256 = async (text) => {
       .map((b) => b.toString(16).padStart(2, "0"))
       .join("");
   }
-  // Fallback (non-secure context): FNV-1a repeated to a 64 chars string.
-  let h = 2166136261;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return (h >>> 0).toString(16).padStart(8, "0").repeat(8);
+  // Fail closed: an insecure fallback would make the proof meaningless.
+  return null;
 };
 
 export const solveProofOfWork = async (difficulty = DIFFICULTY) => {
-  const nonce = Math.random().toString(36).slice(2) + Date.now();
+  const nonce =
+    (typeof crypto !== "undefined" && crypto.randomUUID
+      ? crypto.randomUUID()
+      : Math.random().toString(36).slice(2) + Date.now());
   const prefix = "0".repeat(difficulty);
   const maxAttempts = 300000;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const hash = await sha256(nonce + ":" + attempt);
+    if (hash === null) return null;
     if (hash.startsWith(prefix)) return { nonce, attempt, hash };
   }
   return null;

@@ -7,9 +7,14 @@ const MAX_ENTRIES = 5000;
 const buckets = new Map();
 let lastPrune = 0;
 
+// On Vercel, x-real-ip is set by the edge and cannot be forged by the visitor;
+// x-forwarded-for is only a fallback for other hosts.
 const clientIp = (req) => {
-  const forwarded = req.headers && req.headers["x-forwarded-for"];
-  if (forwarded) return String(forwarded).split(",")[0].trim();
+  const headers = req.headers || {};
+  const real = headers["x-real-ip"];
+  if (real && typeof real === "string") return real.trim().slice(0, 64);
+  const forwarded = headers["x-forwarded-for"];
+  if (forwarded) return String(forwarded).split(",")[0].trim().slice(0, 64);
   return (
     (req.socket && req.socket.remoteAddress) ||
     (req.connection && req.connection.remoteAddress) ||
@@ -24,14 +29,13 @@ const prune = (now) => {
   for (const [key, entry] of buckets) {
     if (now - entry.start > WINDOW_MS) buckets.delete(key);
   }
-  // Hard cap in case of a flood of distinct IPs.
+  // Hard cap in case of a flood of distinct IPs: evict the oldest buckets.
   if (buckets.size > MAX_ENTRIES) {
     const excess = buckets.size - MAX_ENTRIES;
-    let removed = 0;
-    for (const key of buckets.keys()) {
-      buckets.delete(key);
-      if (++removed >= excess) break;
-    }
+    const oldest = [...buckets.entries()]
+      .sort((a, b) => a[1].start - b[1].start)
+      .slice(0, excess);
+    oldest.forEach(([key]) => buckets.delete(key));
   }
 };
 

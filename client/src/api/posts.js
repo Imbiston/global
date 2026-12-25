@@ -253,7 +253,6 @@ const buildVisibilityGate = async (viewer) => {
         });
       }
     } catch (err) {
-      console.log(err);
     }
     if (await isStaff(viewerUid)) {
       privateIds.forEach((uid) => allowed.add(uid));
@@ -364,7 +363,6 @@ const getPosts = async (token, query) => {
 
     return { data: posts, count };
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -401,7 +399,6 @@ const getPost = async (postId, token) => {
 
     return post;
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -454,7 +451,6 @@ const getUserLikedPosts = async (likerId, token, query) => {
 
     return { data: visiblePosts, count };
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -535,7 +531,6 @@ const createPost = async (post, user) => {
 
     return { _id: newPostRef.key };
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -590,7 +585,6 @@ const repostPost = async (original, user) => {
 
     return { _id: newPostRef.key };
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -650,7 +644,6 @@ const quotePost = async (original, user, content) => {
     invalidatePostsCache();
     return { _id: newPostRef.key };
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -687,7 +680,6 @@ const unrepostPost = async (postId, user) => {
 
     return { success: true };
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -724,7 +716,6 @@ const updatePost = async (postId, user, data) => {
     const updated = await getRawPost(postId);
     return postToJSON(updated.id, updated);
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -740,7 +731,6 @@ const getEditHistory = async (postId) => {
     }
     return entries.sort((a, b) => (b.editedAt || 0) - (a.editedAt || 0));
   } catch (err) {
-    console.log(err);
     return [];
   }
 };
@@ -842,7 +832,6 @@ const deletePost = async (postId, user) => {
 
     return { success: true };
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -945,7 +934,6 @@ const likePost = async (postId, user) => {
   try {
     return await syncLike(postId, user, true);
   } catch (err) {
-    console.log(err);
     if (isQueueableError(err)) {
       queueLikeAction(postId, "like", user);
       return { success: true, queued: true };
@@ -958,7 +946,6 @@ const unlikePost = async (postId, user) => {
   try {
     return await syncLike(postId, user, false);
   } catch (err) {
-    console.log(err);
     if (isQueueableError(err)) {
       queueLikeAction(postId, "unlike", user);
       return { success: true, queued: true };
@@ -1045,7 +1032,6 @@ const reportPost = async (post, user, reason = "Inappropriate content") => {
     });
     return { success: true };
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -1093,7 +1079,6 @@ const getReports = async (user) => {
     }
     return { data: [] };
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -1122,7 +1107,6 @@ const getUserReports = async (user) => {
     }
     return { data: rows };
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -1137,7 +1121,6 @@ const dismissUserReport = async (targetUid, reportUid, user) => {
     await remove(ref(db, `${P}/userReports/${targetUid}/${reportUid}`));
     return { success: true };
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -1157,7 +1140,6 @@ const setReportStatus = async (postId, reportUid, user, status, action = "") => 
     });
     return { success: true };
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -1171,7 +1153,6 @@ const dismissReport = async (postId, reportUid, user) => {
     await remove(ref(db, `${P}/postReports/${postId}/${reportUid}`));
     return { success: true };
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -1185,7 +1166,6 @@ const dismissAllReportsForPost = async (postId, user) => {
     await remove(ref(db, `${P}/postReports/${postId}`));
     return { success: true };
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -1218,7 +1198,6 @@ const reportUser = async (target, user, reason = "Inappropriate behavior") => {
     });
     return { success: true };
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -1247,7 +1226,6 @@ const getUserLikes = async (postId, anchor) => {
 
     return { userLikes: page, hasMorePages, success: true };
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -1338,7 +1316,6 @@ const getComments = async (params) => {
     );
     return buildCommentTree(visible);
   } catch (err) {
-    console.log(err);
     return [];
   }
 };
@@ -1387,7 +1364,6 @@ const getUserComments = async (params) => {
 
     return visibleComments.map((c) => commentToJSON(c.id, c));
   } catch (err) {
-    console.log(err);
     return [];
   }
 };
@@ -1453,7 +1429,6 @@ const createComment = async (comment, params, user) => {
       createdAt: now,
     };
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -1510,7 +1485,6 @@ const updateComment = async (commentId, user, data) => {
     const updated = await getCommentWithChildren(postId, commentId);
     return updated || { error: "Comment not found" };
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -1600,7 +1574,6 @@ const deleteComment = async (commentId, user) => {
 
     return commentToJSON(commentId, { id: commentId, ...comment });
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };

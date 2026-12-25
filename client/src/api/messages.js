@@ -180,7 +180,6 @@ const getConversations = async (user) => {
 
     return conversations.filter(Boolean).sort((a, b) => b.lastMessageAt - a.lastMessageAt);
   } catch (err) {
-    console.log(err);
     return [];
   }
 };
@@ -254,7 +253,6 @@ const getMessages = async (user, chatId) => {
 
     return messages;
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -440,7 +438,6 @@ const sendMessage = async (user, message, recipientId) => {
 
     return { success: true, conversationId: chatId };
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -472,7 +469,6 @@ const updateMessage = async (user, chatId, messageId, text) => {
     });
     return { success: true };
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -497,7 +493,6 @@ const deleteMessage = async (user, chatId, messageId) => {
     });
     return { success: true };
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -513,7 +508,6 @@ const setMessageReaction = async (user, chatId, messageId, emoji) => {
       await set(ref(db, path), String(emoji).slice(0, 8));
     }
   } catch (err) {
-    console.log(err);
   }
 };
 
@@ -522,7 +516,6 @@ const markConversationRead = async (user, chatId) => {
     await set(ref(db, `chats/${chatId}/lastRead/${user.userId}`), Date.now());
     await set(ref(db, `${P}/userChats/${user.userId}/${chatId}/unread`), 0);
   } catch (err) {
-    console.log(err);
   }
 };
 
@@ -537,7 +530,6 @@ const getTotalUnread = async (user) => {
     }
     return total;
   } catch (err) {
-    console.log(err);
     return 0;
   }
 };
@@ -547,7 +539,6 @@ const hideConversation = async (user, chatId) => {
     await set(ref(db, `${P}/hiddenChats/${user.userId}/${chatId}`), true);
     return { success: true };
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };

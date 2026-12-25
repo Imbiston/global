@@ -10,6 +10,7 @@ import FollowButton from "./FollowButton";
 import { getFollowCounts } from "../api/follows";
 import { useI18n } from "../helpers/i18n";
 import { useResolvedImage } from "../hooks/useResolvedImage";
+import { safeHttpUrl } from "../helpers/safeUrl";
 import {
   getModerationStatus,
   isHiddenAccount,
@@ -78,12 +79,7 @@ const ProfileHoverCard = ({
   }, [open, username, userId]);
 
   const bannerUrl =
-    !hiddenAccount &&
-    profile &&
-    typeof profile.bannerUrl === "string" &&
-    /^https?:\/\//i.test(profile.bannerUrl)
-      ? profile.bannerUrl
-      : null;
+    !hiddenAccount && profile ? safeHttpUrl(profile.bannerUrl) || null : null;
   const resolvedBannerUrl = useResolvedImage(bannerUrl || "");
   const bannerColor =
     profile &&

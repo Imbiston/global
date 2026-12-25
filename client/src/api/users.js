@@ -125,7 +125,6 @@ const sendBotNotice = async (uid, text) => {
       () => set(ref(db, `postit/userChats/${uid}/${chatId}`), entry)
     );
   } catch (err) {
-    console.log("bot notice failed", err);
   }
 };
 
@@ -230,7 +229,6 @@ const applyForCertification = async (user, tier = "plus", extra = {}) => {
       const chatEntry = { lastMessageAt: now };
       await set(ref(db, `postit/userChats/${uid}/${chatId}`), chatEntry);
     } catch (chatErr) {
-      console.log("cert request chat notify failed", chatErr);
     }
 
     // Forward the reviewable request to staff: it lands in @biston's
@@ -269,12 +267,10 @@ const applyForCertification = async (user, tier = "plus", extra = {}) => {
         )
       );
     } catch (staffErr) {
-      console.log("cert request staff notify failed", staffErr);
     }
 
     return { success: true };
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -330,12 +326,10 @@ const reviewCertificationRequest = async (user, applicantUid, tier, accept) => {
         })
       );
     } catch (chatErr) {
-      console.log("cert review chat notify failed", chatErr);
     }
 
     return { success: true };
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -376,12 +370,10 @@ const revokeCertification = async (user, targetUid) => {
         })
       );
     } catch (chatErr) {
-      console.log("cert revoke notify failed", chatErr);
     }
 
     return { success: true };
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -418,11 +410,9 @@ const setCertificationDirect = async (user, targetUid, tier) => {
         set(ref(db, `postit/userChats/${targetUid}/${chatId}`), { ...chatEntry, botNotify: true })
       );
     } catch (chatErr) {
-      console.log("cert grant notify failed", chatErr);
     }
     return { success: true };
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -449,7 +439,6 @@ const moderateAccount = async (user, targetUid, fields) => {
     invalidateModeration(targetUid);
     return { success: true };
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -551,7 +540,6 @@ const warnUser = async (user, targetUid, reason = "", options = {}) => {
     }
     return { success: true };
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -570,7 +558,6 @@ const getCertificationRequestsList = async (user) => {
     rows.sort((a, b) => (b.appliedAt || 0) - (a.appliedAt || 0));
     return { data: rows };
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -627,7 +614,6 @@ const checkCertificationHealth = async (user) => {
       );
     }
   } catch (err) {
-    console.log("cert health check failed", err);
   }
 };
 
@@ -641,7 +627,6 @@ const getSubscriptionTier = async (user) => {
     const val = snap.val();
     return val === "gold" || val === "plus" ? val : null;
   } catch (err) {
-    console.log(err);
     return null;
   }
 };
@@ -653,7 +638,6 @@ const getCertificationRequest = async (user) => {
     const snap = await get(ref(db, `postit/certificationRequests/${uid}`));
     return snap.exists() ? snap.val() : null;
   } catch (err) {
-    console.log(err);
     return null;
   }
 };
@@ -735,7 +719,7 @@ const getUserBadge = async (uid) => {
 
 const signup = async (user) => {
   try {
-    const rl = hitRateLimit("signup", 3, 10 * 60 * 1000);
+    const rl = hitRateLimit("signup", 5, 10 * 60 * 1000);
     if (!rl.allowed) return { error: rateLimitError(rl.retryAfterSec) };
 
     const { username, email, password, acceptedTerms, ageConfirmed } = user;
@@ -880,7 +864,6 @@ const signup = async (user) => {
       try {
         await deleteUser(cred.user);
       } catch (cleanupErr) {
-        console.log("Could not delete the incomplete account", cleanupErr);
       }
       return { error: friendlyError(initErr) };
     }
@@ -892,7 +875,6 @@ const signup = async (user) => {
         url: window.location.origin + "/",
       });
     } catch (verifyErr) {
-      console.log("Could not send verification email", verifyErr);
     }
 
     // Best-effort legal consent record: never block account creation.
@@ -907,7 +889,6 @@ const signup = async (user) => {
         },
       });
     } catch (consentErr) {
-      console.log("Could not store legal consent", consentErr);
     }
 
     // Referral attribution: /join/<code> remembered the inviter's code.
@@ -959,12 +940,10 @@ const signup = async (user) => {
                 { code: inviteCode, at: now },
             });
           } catch (indexErr) {
-            console.log("Could not index referral", indexErr);
           }
         }
         forgetInvite();
       } catch (inviteErr) {
-        console.log("Could not record invite attribution", inviteErr);
       }
     }
 
@@ -972,7 +951,6 @@ const signup = async (user) => {
 
     return buildSessionUser(cred.user, profile);
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -1015,7 +993,6 @@ const login = async (user) => {
     await logSecurityEvent(cred.user.uid, "login");
     return buildSessionUser(cred.user, profile);
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -1042,15 +1019,31 @@ const loginWithGoogle = async () => {
       const rootName =
         base.length >= 3 ? base : ("user" + uid.slice(0, 4)).toLowerCase();
       // Claim the pseudo atomically (the rules only allow creating it for
-      // yourself), retrying on a collision, then write the profile. If the
-      // profile fails the claim is rolled back.
+      // yourself), retrying on a collision or on RTDB token lag after the
+      // fresh Google sign-in, then write the profile. If the profile fails
+      // the claim is rolled back so the pseudo is never left orphaned.
       let candidate = rootName;
       let claimedKey = null;
+      let tokenRetried = false;
       for (let attempt = 0; attempt < 5 && !claimedKey; attempt++) {
         const key = "wouaffIds/" + pseudoToKey(candidate);
-        const claim = await runTransaction(ref(db, key), (current) =>
-          current === null ? uid : undefined
-        );
+        let claim;
+        try {
+          claim = await runTransaction(ref(db, key), (current) =>
+            current === null ? uid : undefined
+          );
+        } catch (claimErr) {
+          if (
+            !tokenRetried &&
+            /permission_denied/i.test((claimErr && claimErr.message) || "")
+          ) {
+            tokenRetried = true;
+            await new Promise((resolve) => setTimeout(resolve, 800));
+            attempt -= 1;
+            continue;
+          }
+          throw claimErr;
+        }
         if (claim.committed && claim.snapshot.val() === uid) {
           claimedKey = key;
         } else {
@@ -1062,20 +1055,29 @@ const loginWithGoogle = async () => {
       }
       const now = Date.now();
       // Use the Google profile picture as the starting avatar when it is a
-      // normal http(s) URL (the database rules only accept those).
-      const googleAvatar = /^https?:\/\//i.test(authUser.photoURL || "")
+      // normal https URL (the database rules only accept https).
+      const googleAvatar = /^https:\/\//i.test(authUser.photoURL || "")
         ? authUser.photoURL
         : "";
+      const profileUpdates = {
+        [`/profils/${uid}/pseudo`]: candidate,
+        [`/profils/${uid}/wouaffId`]: "@" + candidate,
+        [`/profils/${uid}/bio`]: "",
+        [`/profils/${uid}/avatarUrl`]: googleAvatar,
+        [`/profils/${uid}/status`]: "offline",
+        [`/profils/${uid}/createdAt`]: now,
+        [`/profils/${uid}/lastSeen`]: now,
+      };
       try {
-        await update(ref(db), {
-          [`/profils/${uid}/pseudo`]: candidate,
-          [`/profils/${uid}/wouaffId`]: "@" + candidate,
-          [`/profils/${uid}/bio`]: "",
-          [`/profils/${uid}/avatarUrl`]: googleAvatar,
-          [`/profils/${uid}/status`]: "offline",
-          [`/profils/${uid}/createdAt`]: now,
-          [`/profils/${uid}/lastSeen`]: now,
-        });
+        try {
+          await update(ref(db), profileUpdates);
+        } catch (writeErr) {
+          if (!/permission_denied/i.test((writeErr && writeErr.message) || "")) {
+            throw writeErr;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 800));
+          await update(ref(db), profileUpdates);
+        }
       } catch (profileErr) {
         await remove(ref(db, claimedKey)).catch(() => {});
         return { error: friendlyError(profileErr) };
@@ -1092,7 +1094,6 @@ const loginWithGoogle = async () => {
           },
         });
       } catch (consentErr) {
-        console.log("Could not store legal consent", consentErr);
       }
       invalidateProfileCache(uid);
       profile = await fetchProfile(uid);
@@ -1152,7 +1153,6 @@ const resetPassword = async (email) => {
     // Always succeed-looking: don't reveal whether the email exists
     return { success: true };
   } catch (err) {
-    console.log(err);
     if (err && err.code === "auth/too-many-requests") {
       return { error: "Too many attempts, try again later" };
     }
@@ -1231,7 +1231,6 @@ const getUser = async (params) => {
       },
     };
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -1251,7 +1250,6 @@ const getRandomUsers = async (query) => {
 
     return users.slice(0, Math.min(size, users.length));
   } catch (err) {
-    console.log(err);
     return [];
   }
 };
@@ -1274,7 +1272,6 @@ const getRecommendedUsers = async (query) => {
 
     return suggestions.length ? suggestions : getRandomUsers(query);
   } catch (err) {
-    console.log(err);
     return getRandomUsers(query);
   }
 };
@@ -1301,7 +1298,6 @@ const getFollowingUsers = async () => {
     followed.sort((a, b) => b.createdAt - a.createdAt);
     return followed;
   } catch (err) {
-    console.log(err);
     return [];
   }
 };
@@ -1318,7 +1314,6 @@ const searchUsers = async (query) => {
 
     return users.slice(0, 20);
   } catch (err) {
-    console.log(err);
     return [];
   }
 };
@@ -1465,7 +1460,6 @@ const updateUser = async (user, data) => {
 
     return { success: true, username: newUsername };
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -1504,7 +1498,6 @@ const updatePrivacy = async (user, privacy) => {
     invalidateProfileCache(uid);
     return { success: true, privacy: next };
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -1652,7 +1645,6 @@ const deleteAccount = async (user) => {
       }
       if (chatCleanup.length) await Promise.all(chatCleanup);
     } catch (chatErr) {
-      console.log("account chat cleanup failed", chatErr);
     }
 
     // Invite codes are indexed both ways -> resolve before deleting.
@@ -1697,9 +1689,7 @@ const deleteAccount = async (user) => {
 
     await Promise.all(
       cleanupPaths.map((path) =>
-        remove(ref(db, path)).catch((cleanupErr) =>
-          console.log("account cleanup failed", path, cleanupErr)
-        )
+        remove(ref(db, path)).catch(() => {})
       )
     );
 
@@ -1709,7 +1699,6 @@ const deleteAccount = async (user) => {
 
     return { success: true };
   } catch (err) {
-    console.log(err);
     if (err && err.code === "auth/requires-recent-login") {
       return {
         error: "For security, please log out, log back in, then delete your account",

@@ -44,11 +44,11 @@
         },
         "avatarUrl": {
           ".write": "auth != null && (auth.uid === $uid || (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2'))",
-          ".validate": "newData.isString() && newData.val().length <= 2000 && (newData.val() === '' || newData.val().matches(/^https?:\\/\\//))"
+          ".validate": "newData.isString() && newData.val().length <= 2000 && (newData.val() === '' || newData.val().matches(/^https:\\/\\//))"
         },
         "bannerUrl": {
           ".write": "auth != null && (auth.uid === $uid || (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2'))",
-          ".validate": "newData.isString() && newData.val().length <= 2000 && (newData.val() === '' || newData.val().matches(/^https?:\\/\\//))"
+          ".validate": "newData.isString() && newData.val().length <= 2000 && (newData.val() === '' || newData.val().matches(/^https:\\/\\//))"
         },
         "bannerColor": {
           ".write": "auth != null && (auth.uid === $uid || (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2'))",
@@ -64,7 +64,7 @@
         },
         "website": {
           ".write": "auth != null && (auth.uid === $uid || (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2'))",
-          ".validate": "newData.isString() && newData.val().length <= 300 && (newData.val() === '' || newData.val().matches(/^https?:\\/\\//))"
+          ".validate": "newData.isString() && newData.val().length <= 300 && (newData.val() === '' || newData.val().matches(/^https:\\/\\//))"
         },
         "pinnedPost": {
           ".write": "auth != null && (auth.uid === $uid || (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2'))",
@@ -112,7 +112,7 @@
       "$id": {
         ".read": true,
         ".write": "auth != null && (\n          (!data.exists() && newData.val() === auth.uid) ||\n          (!newData.exists() && data.val() === auth.uid) ||\n          (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2')\n        )",
-        ".validate": "!newData.exists() || (newData.isString() && newData.val().length > 0 && newData.val().length <= 128 && $id.matches(/^@[a-z0-9._%]{1,40}$/) && !$id.toLowerCase().matches(/^@(home|search|messages|notifications|saved|following|settings|tag|tags|p|posts|i|img|embed|login|signup|privacy|terms|cookies|legal|admin|users|profile|colibri\\-plus|plus|explore|trending|me)$/) && (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2' || $id === '@' + root.child('profils').child(auth.uid).child('pseudo').val() || $id === '@' + root.child('profils').child(auth.uid).child('pseudo').val().replace('\\.', '%2E')))"
+        ".validate": "!newData.exists() || (newData.isString() && newData.val().length > 0 && newData.val().length <= 128 && $id.matches(/^@[a-z0-9._%]{1,40}$/) && !$id.toLowerCase().matches(/^@(home|search|messages|notifications|saved|following|settings|tag|tags|p|posts|i|img|embed|login|signup|privacy|terms|cookies|legal|admin|users|profile|colibri\\-plus|plus|explore|trending|me)$/) && (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2' || newData.val() === auth.uid))"
       }
     },
     "chats": {
@@ -199,7 +199,7 @@
               }
             }
           },
-          ".validate": "!newData.exists() || (newData.child('posterId').isString() && newData.child('posterId').val().length > 0 && newData.child('posterId').val().length <= 128 && (!newData.child('createdAt').exists() || newData.child('createdAt').isNumber()) && (!newData.child('editedAt').exists() || newData.child('editedAt').isNumber()) && (!newData.child('title').exists() || (newData.child('title').isString() && newData.child('title').val().length <= 300)) && (!newData.child('content').exists() || (newData.child('content').isString() && newData.child('content').val().length <= 20000)) && (!newData.child('image').exists() || (newData.child('image').isString() && newData.child('image').val().length <= 500))) && (data.exists() || !newData.child('posterPseudo').exists() || newData.child('posterPseudo').val() === root.child('profils').child(newData.child('posterId').val()).child('pseudo').val())"
+          ".validate": "!newData.exists() || (newData.child('posterId').isString() && newData.child('posterId').val().length > 0 && newData.child('posterId').val().length <= 128 && (!newData.child('createdAt').exists() || newData.child('createdAt').isNumber()) && (!newData.child('editedAt').exists() || newData.child('editedAt').isNumber()) && (!newData.child('title').exists() || (newData.child('title').isString() && newData.child('title').val().length <= 300)) && (!newData.child('content').exists() || (newData.child('content').isString() && newData.child('content').val().length <= 20000)) && (!newData.child('image').exists() || (newData.child('image').isString() && newData.child('image').val().length <= 500 && (newData.child('image').val() === '' || newData.child('image').val().matches(/^https:\\/\\//))))) && (data.exists() || !newData.child('posterPseudo').exists() || newData.child('posterPseudo').val() === root.child('profils').child(newData.child('posterId').val()).child('pseudo').val())"
         }
       },
       "postIndex": {
@@ -309,8 +309,9 @@
           }
         },
         "codes": {
+          ".read": false,
           "$code": {
-            ".read": "auth != null",
+            ".read": "auth != null && (data.val() === auth.uid || root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2')",
             ".write": "auth != null && ((!data.exists() && newData.val() === auth.uid) || (!newData.exists() && data.val() === auth.uid))"
           }
         },
@@ -399,16 +400,17 @@
         }
       },
       "moderation": {
-        ".read": "auth != null",
+        ".read": "auth != null && (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2')",
         "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
           ".write": "auth != null && (root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2')",
-          "suspended": { ".validate": "newData.isBoolean()" },
+          "suspended": { ".read": true, ".validate": "newData.isBoolean()" },
           "suspendedAt": { ".validate": "newData.isNumber()" },
           "suspendedReason": { ".validate": "newData.isString() && newData.val().length <= 200" },
-          "banned": { ".validate": "newData.isBoolean()" },
+          "banned": { ".read": true, ".validate": "newData.isBoolean()" },
           "bannedAt": { ".validate": "newData.isNumber()" },
           "bannedReason": { ".validate": "newData.isString() && newData.val().length <= 200" },
-          "until": { ".validate": "newData.isNumber()" },
+          "until": { ".read": true, ".validate": "newData.isNumber()" },
           "restrictedAt": { ".validate": "newData.isNumber()" },
           "restrictedReason": { ".validate": "newData.isString() && newData.val().length <= 200" }
         }
@@ -442,9 +444,10 @@
         }
       },
       "e2eKeys": {
+        ".read": false,
         "$uid": {
           ".read": "auth != null && auth.uid === $uid",
-          ".write": "auth != null && auth.uid === $uid",
+          ".write": false,
           ".validate": "newData.child('priv').child('kty').val() === 'EC' && newData.child('pub').child('kty').val() === 'EC'"
         }
       },

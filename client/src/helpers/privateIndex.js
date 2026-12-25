@@ -18,7 +18,6 @@ export const getPrivateUids = async () => {
     return data;
   } catch (err) {
     // Never block user lists or feeds because of the private index.
-    console.log(err);
     return {};
   }
 };

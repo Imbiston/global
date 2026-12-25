@@ -5,6 +5,7 @@ import { db } from "../firebase";
 import { isLoggedIn, isStaff } from "../helpers/authHelper";
 import { useI18n } from "../helpers/i18n";
 import { reviewCertificationRequest } from "../api/users";
+import { safeHttpUrl } from "../helpers/safeUrl";
 import {
   SealCheck as Verified,
   Buildings as BusinessIcon,
@@ -132,10 +133,10 @@ const CertRequestCard = ({ certRequest }) => {
           {certRequest.proofs && certRequest.proofs.website && (
             <Typography
               variant="caption"
-              {...(/^https?:\/\//i.test(String(certRequest.proofs.website))
+              {...(safeHttpUrl(certRequest.proofs.website)
                 ? {
                     component: "a",
-                    href: certRequest.proofs.website,
+                    href: safeHttpUrl(certRequest.proofs.website),
                     target: "_blank",
                     rel: "noopener noreferrer",
                   }

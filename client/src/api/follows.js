@@ -22,7 +22,6 @@ const followUser = async (targetUid) => {
 
     return { success: true };
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -39,7 +38,6 @@ const unfollowUser = async (targetUid) => {
 
     return { success: true };
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -54,7 +52,6 @@ const isFollowing = async (targetUid) => {
     );
     return snap.exists();
   } catch (err) {
-    console.log(err);
     return false;
   }
 };
@@ -81,7 +78,6 @@ const getRelationship = async (viewerUid, targetUid) => {
       targetFollows: targetSnap.exists(),
     };
   } catch (err) {
-    console.log(err);
     return empty;
   }
 };
@@ -98,7 +94,6 @@ const getFollowCounts = async (uid) => {
       following: followingSnap.exists() ? followingSnap.size : 0,
     };
   } catch (err) {
-    console.log(err);
     return { followers: 0, following: 0 };
   }
 };

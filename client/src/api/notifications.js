@@ -50,7 +50,7 @@ export const notifyUser = async (recipientUid, data) => {
       read: false,
     });
   } catch (e) {
-    console.log("notify failed", e);
+    // Notification delivery is best-effort: never break the member's action.
   }
 };
 
@@ -63,8 +63,7 @@ export const markNotificationRead = async (uid, notifId) => {
     if (!snap.exists()) return false;
     const value = snap.val() || {};
     if (value.read === true) return true;
-    // Try the minimal write first (works if parent validate accepts the
-    // merged result). Fall back to rewriting the whole node.
+    // Try the minimal write first; fall back to rewriting the whole node.
     try {
       await update(ref(db), { [`${path}/read`]: true });
       return true;
@@ -73,7 +72,6 @@ export const markNotificationRead = async (uid, notifId) => {
       return true;
     }
   } catch (e) {
-    console.log("mark notification read failed", e);
     return false;
   }
 };
@@ -95,11 +93,7 @@ export const markAllNotificationsRead = async (uid) => {
       try {
         await update(ref(db), updates);
       } catch (e) {
-        // Fallback: some older/bad nodes may fail validate on partial merge
-        // in practice; rewrite each failing node fully.
-        for (const child of snap.forEach ? [] : []) {
-          /* noop */
-        }
+        // Fallback: some older nodes may fail validate on partial merge.
         const entries = [];
         snap.forEach((child) => {
           if ((child.val() || {}).read !== true) {
@@ -113,14 +107,13 @@ export const markAllNotificationsRead = async (uid) => {
               read: true,
             });
           } catch (err) {
-            console.log("mark single notification read failed", err);
+            // Ignore an individual unreadable legacy node.
           }
         }
       }
     }
     return true;
   } catch (e) {
-    console.log("mark notifications read failed", e);
     return false;
   }
 };

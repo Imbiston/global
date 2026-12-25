@@ -52,7 +52,6 @@ export const getMySupportTickets = async () => {
     rows.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     return rows;
   } catch (e) {
-    console.log("support tickets read failed", e);
     return [];
   }
 };

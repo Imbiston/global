@@ -2,6 +2,7 @@ import { Box, Link as MuiLink, Stack, Tooltip, Typography } from "@mui/material"
 import { CalendarBlank, EnvelopeSimple, Globe, MapPin } from "@phosphor-icons/react";
 import React from "react";
 import { prettyWebsite } from "../helpers/validation";
+import { safeHttpUrl } from "../helpers/safeUrl";
 import { useI18n } from "../helpers/i18n";
 import { isOfficialUsername } from "../helpers/authHelper";
 
@@ -9,7 +10,7 @@ import { isOfficialUsername } from "../helpers/authHelper";
 const ProfileMeta = ({ user, center = false, sx }) => {
   const { t } = useI18n();
   const location = [user.city, user.country].filter(Boolean).join(", ");
-  const website = /^https?:\/\//i.test(user.website || "") ? user.website : "";
+  const website = safeHttpUrl(user.website);
   const websiteLabel = website ? prettyWebsite(website) : "";
   // Contact email: only shown on the official Global account.
   const contactEmail =

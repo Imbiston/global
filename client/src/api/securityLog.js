@@ -24,7 +24,6 @@ export const logSecurityEvent = async (uid, type) => {
     });
   } catch (e) {
     // best effort: never block auth flows
-    console.log("security log failed", e);
   }
 };
 
@@ -40,7 +39,6 @@ export const getSecurityLog = async (uid, limit = 50) => {
     rows.sort((a, b) => (b.at || 0) - (a.at || 0));
     return rows.slice(0, limit);
   } catch (e) {
-    console.log("security log read failed", e);
     return [];
   }
 };

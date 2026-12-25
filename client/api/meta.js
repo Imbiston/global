@@ -27,7 +27,7 @@ const imageUrl = (raw, SITE) => {
 // quickly and fall back to the Global logo. Private / local addresses and
 // redirects are refused (SSRF protection).
 const checkImage = async (url) => {
-  const safe = safeExternalUrl(url);
+  const safe = await safeExternalUrl(url);
   if (!safe) return "";
   try {
     const controller = new AbortController();

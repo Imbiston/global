@@ -1,4 +1,4 @@
-import { ref, get, set, update } from "firebase/database";
+import { ref, get, set } from "firebase/database";
 import { db } from "../firebase";
 
 const PRIV_PREFIX = "colobri_e2e_";
@@ -43,7 +43,7 @@ const storeLocalKeys = (uid, keys) => {
   try {
     localStorage.setItem(PRIV_PREFIX + uid, JSON.stringify(keys));
   } catch (err) {
-    console.log(err);
+    // Storage full or unavailable; the encrypted backup remains the fallback.
   }
 };
 
@@ -71,6 +71,8 @@ const getMyKeyPairs = async (uid) => {
     }
   };
 
+  // Legacy one-time migration: older accounts synced their private key via
+  // postit/e2eKeys. New keys are never uploaded there (no server escrow).
   try {
     const snap = await get(ref(db, `postit/e2eKeys/${uid}`));
     if (snap.exists()) {
@@ -83,11 +85,23 @@ const getMyKeyPairs = async (uid) => {
       }
     }
   } catch (err) {
-    console.log("E2E keys fetch error", err);
+    // Legacy node unavailable - local keys and encrypted backup still work.
   }
 
   const local = readStoredKeys(uid);
   if (local && local.priv && local.pub) push(local);
+  try {
+    const archived = JSON.parse(
+      localStorage.getItem(PRIV_PREFIX + uid + ":archive") || "[]"
+    );
+    if (Array.isArray(archived)) {
+      archived.forEach((p) => {
+        if (p && p.priv && p.pub) push(p);
+      });
+    }
+  } catch (err) {
+    // Local archive optional.
+  }
 
   myPairsCache[uid] = pairs;
   return pairs;
@@ -137,7 +151,6 @@ const getPublicKeys = async (uid, myUid) => {
       cacheSet(pubHistoryCache, uid, hist);
       hist.forEach(push);
     } catch (err) {
-      console.log(err);
     }
   }
 
@@ -176,7 +189,6 @@ const fetchFreshPublicKeys = async (uid) => {
     hist.forEach(push);
     return pubs;
   } catch (err) {
-    console.log(err);
     return [];
   }
 };
@@ -210,52 +222,29 @@ const deriveSharedKey = async (privJwk, theirPub, cacheKey) => {
     cacheSet(sharedKeyCache, cacheKey, aesKey);
     return aesKey;
   } catch (err) {
-    console.log("E2E deriveKey error", err);
     return null;
   }
 };
 
-// Generate (once) and publish the user's ECDH P-256 key pair.
-// The private key is stored in Firebase under the user's own node so it
-// works on every device — rules restrict it to the owner only. Any
-// divergent localStorage pair is archived so old messages stay readable.
+// Generate (once) an ECDH P-256 key pair and publish ONLY the public key.
+// The private JWK never leaves this device: it is kept in localStorage
+// (and in the optional passphrase-encrypted backup file). For true end-to-end
+// encryption there is no server-side key escrow. Older accounts are migrated
+// once from the deprecated postit/e2eKeys node, which is then never written.
 export const ensureMyKeyPair = async (uid) => {
   try {
     const pairs = await getMyKeyPairs(uid);
-    let keys = pairs[0] || null;
+    let keys = pairs.find((p) => p && p.priv && p.pub) || null;
 
-    // Sync with Firebase: the remote node is the source of truth.
-    const e2eRef = ref(db, `postit/e2eKeys/${uid}`);
-    const e2eSnap = await get(e2eRef);
-    const rv = e2eSnap.exists() ? e2eSnap.val() || {} : {};
-    const remoteCurrent =
-      rv.priv && rv.pub ? { priv: rv.priv, pub: rv.pub } : null;
-    const remotePrevIds = new Set();
-    if (rv.prev && typeof rv.prev === "object") {
-      Object.values(rv.prev).forEach((p) => {
-        const id = pairId(p);
-        if (id) remotePrevIds.add(id);
-      });
-    }
-
-    // A divergent localStorage pair is archived remotely so every device
-    // can still decrypt messages that were encrypted with it.
-    const local = readStoredKeys(uid);
-    // A new device starts empty: cache the account's current pair locally
-    // so it can decrypt immediately, even before the next sync.
-    if (remoteCurrent && !local) {
-      storeLocalKeys(uid, remoteCurrent);
-    }
-    if (local && local.priv && local.pub) {
-      const localId = pairId(local);
-      const knownRemote =
-        (remoteCurrent && pairId(remoteCurrent) === localId) ||
-        remotePrevIds.has(localId);
-      if (!knownRemote) {
-        await set(
-          ref(db, `postit/e2eKeys/${uid}/prev/${Date.now()}`),
-          { priv: local.priv, pub: local.pub }
-        ).catch(() => {});
+    // No local key yet? One-time migration from a legacy escrowed account.
+    if (!keys) {
+      const legacy = await get(ref(db, `postit/e2eKeys/${uid}`)).catch(
+        () => null
+      );
+      const rv = legacy && legacy.exists() ? legacy.val() || {} : {};
+      if (rv.priv && rv.pub) {
+        keys = { priv: rv.priv, pub: rv.pub };
+        storeLocalKeys(uid, keys);
       }
     }
 
@@ -269,17 +258,9 @@ export const ensureMyKeyPair = async (uid) => {
       const pub = await crypto.subtle.exportKey("jwk", kp.publicKey);
       keys = { priv, pub };
       storeLocalKeys(uid, keys);
-      // update() (not set) so archived "prev" pairs are never destroyed.
-      await update(e2eRef, { priv, pub });
-      pairs.unshift(keys);
-      myPairsCache[uid] = pairs;
-    } else if (!remoteCurrent) {
-      // Keys existed only in localStorage — upload them so other devices
-      // can decrypt too. update() preserves any archived prev/ entries.
-      await update(e2eRef, { priv: keys.priv, pub: keys.pub }).catch(
-        () => {}
-      );
     }
+
+    myPairsCache[uid] = [keys];
 
     // Publish the public key; archive the previous one so peers can still
     // decrypt messages that were sent to it.
@@ -304,18 +285,19 @@ export const ensureMyKeyPair = async (uid) => {
 
     return keys.pub;
   } catch (err) {
-    console.log("E2E keypair error", err);
     return null;
   }
 };
 
-// Pulls the account's current key pair onto this device (new PC, new
-// browser). Safe to call any time: it only reads the owner's own node.
+// One-time recovery of a legacy escrowed key onto a new device. New accounts
+// have no remote private key: use the encrypted backup file to move keys.
 export const syncMyKeys = async (uid) => {
   if (!uid) throw new Error("You must be signed in.");
   const snap = await get(ref(db, `postit/e2eKeys/${uid}`));
   if (!snap.exists()) {
-    throw new Error("No encryption keys found for this account.");
+    throw new Error(
+      "No legacy key on the server. Import your encrypted key backup on this device."
+    );
   }
   const value = snap.val() || {};
   if (!value.priv || !value.pub) {
@@ -324,6 +306,25 @@ export const syncMyKeys = async (uid) => {
   storeLocalKeys(uid, { priv: value.priv, pub: value.pub });
   resetKeyCaches();
   return true;
+};
+
+// Short safety number to compare out-of-band with the other participant.
+// Detects a public key substituted by the server or a compromised account.
+export const keyFingerprint = async (pub) => {
+  try {
+    const raw = String(pub?.x || "") + ":" + String(pub?.y || "");
+    const digest = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(raw)
+    );
+    return [...new Uint8Array(digest)]
+      .slice(0, 4)
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("")
+      .toUpperCase();
+  } catch (e) {
+    return "";
+  }
 };
 
 export const getPublicKey = async (uid, myUid) => {
@@ -360,7 +361,6 @@ export const encryptText = async (chatId, otherUid, myUid, plaintext) => {
     blob.set(new Uint8Array(ct), iv.length);
     return b64encode(blob);
   } catch (err) {
-    console.log("E2E encrypt error", err);
     return null;
   }
 };
@@ -515,23 +515,40 @@ export const importKeyBackup = async (uid, passphrase, rawBackup) => {
     : [];
   if (!pairs.length) throw new Error("The backup contains no usable keys.");
 
-  // Merge into the account: keep the existing current pair if any, archive
-  // every restored pair so old messages can be decrypted again.
-  const e2eRef = ref(db, `postit/e2eKeys/${uid}`);
-  const snap = await get(e2eRef);
-  const remote = snap.exists() ? snap.val() || {} : {};
-  const updates = {};
-  if (!remote.priv || !remote.pub) {
-    updates.priv = pairs[0].priv;
-    updates.pub = pairs[0].pub;
+  // Merge locally only: private keys are never uploaded to Firebase.
+  // Keep the current device pair if present and archive restored pairs so
+  // old messages stay decryptable.
+  const existing = readStoredKeys(uid);
+  let archive = [];
+  try {
+    const raw = JSON.parse(
+      localStorage.getItem(PRIV_PREFIX + uid + ":archive") || "[]"
+    );
+    if (Array.isArray(raw)) archive = raw;
+  } catch (err) {
+    // Ignore malformed local archive.
   }
-  const stamp = Date.now();
-  pairs.forEach((pair, i) => {
-    updates[`prev/${stamp}-${i}`] = pair;
+  if (existing && existing.priv && existing.pub) archive.push(existing);
+  pairs.forEach((pair) => archive.push(pair));
+  const seen = new Set();
+  const unique = archive.filter((pair) => {
+    const id = pairId(pair);
+    if (!id || seen.has(id)) return false;
+    seen.add(id);
+    return true;
   });
-  await update(e2eRef, updates);
-
-  storeLocalKeys(uid, pairs[0]);
+  try {
+    localStorage.setItem(
+      PRIV_PREFIX + uid + ":archive",
+      JSON.stringify(unique)
+    );
+  } catch (err) {
+    // Storage full - current key still restored below.
+  }
+  if (!existing || !existing.priv || !existing.pub) {
+    storeLocalKeys(uid, pairs[0]);
+  }
+  await set(ref(db, `postit/pubkeys/${uid}`), pairs[0].pub).catch(() => {});
   resetKeyCaches();
   return pairs.length;
 };

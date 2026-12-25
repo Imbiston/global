@@ -39,13 +39,15 @@ export const normalizeWebsite = (raw) => {
   const value = String(raw || "").trim();
   if (!value) return { ok: true, url: "" };
 
+  // Always upgrade http:// to https://: the database rules and CSP only accept
+  // HTTPS links, and mixed content is insecure.
   const withProtocol = /^https?:\/\//i.test(value)
-    ? value
+    ? value.replace(/^http:\/\//i, "https://")
     : `https://${value}`;
 
   try {
     const parsed = new URL(withProtocol);
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    if (parsed.protocol !== "https:") {
       return { ok: false };
     }
 

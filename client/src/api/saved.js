@@ -23,7 +23,6 @@ export const toggleSaved = async (uid, postId, saved) => {
     else await remove(target);
     return { success: true };
   } catch (e) {
-    console.log(e);
     return { error: friendlyError(e) };
   }
 };
@@ -45,7 +44,6 @@ export const getSavedPosts = async (uid) => {
     );
     return posts.filter(Boolean);
   } catch (e) {
-    console.log(e);
     return [];
   }
 };

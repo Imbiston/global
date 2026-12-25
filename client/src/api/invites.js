@@ -40,7 +40,6 @@ export const getMyInviteCode = async (uid) => {
       return null;
     } catch (err) {
       if (attempt === 2) {
-        console.log("invite code failed", err);
         return null;
       }
       await new Promise((resolve) => setTimeout(resolve, 1200));

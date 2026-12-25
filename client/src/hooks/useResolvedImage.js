@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getPostImage, imageIdFromUrl } from "../api/images";
+import { safeHttpUrl } from "../helpers/safeUrl";
 
 // Internal Global images are stored in RTDB and referenced by a page URL
 // (/i/<id>): <img src> cannot render that URL directly, so resolve it to the
@@ -17,14 +18,14 @@ const load = async (id) => {
 export const useResolvedImage = (src) => {
   const [url, setUrl] = useState(() => {
     const id = imageIdFromUrl(src);
-    return id ? cache.get(id) || "" : src || "";
+    return id ? cache.get(id) || "" : safeHttpUrl(src);
   });
 
   useEffect(() => {
     let cancelled = false;
     const id = imageIdFromUrl(src);
     if (!id) {
-      setUrl(src || "");
+      setUrl(safeHttpUrl(src));
       return undefined;
     }
     load(id)

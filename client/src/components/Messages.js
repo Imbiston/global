@@ -1,4 +1,10 @@
-import { IconButton, Stack, TextField, Typography } from "@mui/material";
+import {
+  IconButton,
+  Stack,
+  TextField,
+  Tooltip,
+  Typography,
+} from "@mui/material";
 import { Box } from "@mui/system";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -12,6 +18,7 @@ import {
 } from "firebase/database";
 import {
   CaretLeft as ArrowBackIosNew,
+  LockKey as LockIcon,
   MagnifyingGlass,
 } from "@phosphor-icons/react";
 import MsIcon from "./MsIcon";
@@ -32,7 +39,7 @@ import {
   isStaff,
   OFFICIAL_UID,
 } from "../helpers/authHelper";
-import { decryptText, ensureMyKeyPair } from "../helpers/e2e";
+import { decryptText, ensureMyKeyPair, getPublicKey, keyFingerprint } from "../helpers/e2e";
 import { MessageFeedSkeleton } from "./SkeletonLoader";
 import Message from "./Message";
 import SendMessage from "./SendMessage";
@@ -72,6 +79,7 @@ const Messages = (props) => {
   const [typing, setTyping] = useState(false);
   const [lastReadOther, setLastReadOther] = useState(0);
   const [lastDeliveredOther, setLastDeliveredOther] = useState(0);
+  const [safetyNumber, setSafetyNumber] = useState("");
   const lastTypingRef = useRef(0);
   const typingTimeoutRef = useRef(null);
   const lastMarkedRef = useRef(0);
@@ -127,6 +135,26 @@ const Messages = (props) => {
     }
     isStaff(user.userId || user._id).then((s) => setCanMessageBot(!!s));
   }, [isBotChat, user && (user.userId || user._id)]);
+  // Safety number of the other member's public key: compare it out-of-band
+  // to detect a substituted key. No secret is stored or sent on this path.
+  const safetyPeerUid =
+    (props.conservant &&
+      (props.conservant._id || props.conservant.userId)) ||
+    null;
+  useEffect(() => {
+    let cancelled = false;
+    setSafetyNumber("");
+    if (!safetyPeerUid) return undefined;
+    getPublicKey(safetyPeerUid).then((pub) => {
+      if (!cancelled && pub) keyFingerprint(pub).then((code) => {
+        if (!cancelled) setSafetyNumber(code);
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [safetyPeerUid]);
+
   // Stable key per conversation (recipient uid survives the new->real id swap)
   const replyKey =
     conversation &&
@@ -591,10 +619,19 @@ const Messages = (props) => {
                 </Typography>
               )}
             </Box>
+            {safetyNumber && (
+              <Tooltip
+                title={t("messages.safetyNumber", { code: safetyNumber })}
+              >
+                <IconButton aria-label={t("messages.safetyNumber", { code: safetyNumber })}>
+                  <LockIcon size={18} />
+                </IconButton>
+              </Tooltip>
+            )}
             <IconButton
               onClick={toggleSearch}
               aria-label={t("messages.searchConversation")}
-              sx={{ ml: "auto" }}
+              sx={{ ml: safetyNumber ? 0 : "auto" }}
             >
               <MagnifyingGlass size={20} />
             </IconButton>

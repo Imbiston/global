@@ -58,7 +58,7 @@ const preprocessLinks = (content) =>
 const preprocessContent = (content) =>
   preprocessLinks(preprocessImages(preprocessHashtags(preprocessMentions(content))));
 
-const SAFE_HREF = /^(https?:|mailto:)/i;
+const SAFE_HREF = /^(https:|mailto:)/i;
 const SAFE_IMG = /^https?:\/\//i;
 
 // Ordered list of image URLs in a post, used by the lightbox to navigate
@@ -673,7 +673,7 @@ const fetchLinkPreview = async (href) => {
         if (!value) return "";
         try {
           const u = new URL(value, href);
-          return /^https?:$/.test(u.protocol) ? u.href : "";
+          return u.protocol === "https:" ? u.href : "";
         } catch (e) {
           return "";
         }

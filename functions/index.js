@@ -1,6 +1,9 @@
 const functions = require("firebase-functions");
 const admin = require("firebase-admin");
 const { onValueCreated } = require("firebase-functions/v2/database");
+const { onUserDeleted } = require("firebase-functions/v2/auth");
+const { onObjectFinalized } = require("firebase-functions/v2/storage");
+const os = require("os");
 const { onRequest } = require("firebase-functions/v2/https");
 const { getMessaging } = require("firebase-admin/messaging");
 const fs = require("fs");
@@ -60,7 +63,7 @@ const ogPage = ({ title, description, url, image }) => `<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title>
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Wouaff">
+<meta property="og:site_name" content="Global">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:url" content="${esc(url)}">
@@ -69,13 +72,13 @@ ${image ? `<meta property="og:image" content="${esc(image)}">` : ""}
 <meta name="twitter:title" content="${esc(title)}">
 <meta name="twitter:description" content="${esc(description)}">
 ${image ? `<meta name="twitter:image" content="${esc(image)}">` : ""}
-<script>window.location.replace(${JSON.stringify(url)});</script>
+<meta http-equiv="refresh" content="0;url=${esc(url)}">
 </head><body><a href="${esc(url)}">${esc(title)}</a></body></html>`;
 
 const GENERIC = {
-  title: "Wouaff — Réseau social Global",
+  title: "Global — Social network",
   description:
-    "Wouaff, le réseau social de la communauté Global : publications, profils certifiés, messagerie.",
+    "Global: share posts, follow creators, chat with end-to-end encrypted messages and get certified.",
   url: SITE + "/",
   image: LOGO,
 };
@@ -95,7 +98,18 @@ const GENERIC_BOT =
 const isBot = (ua) =>
   BAD_BOT.test(ua) || (GENERIC_BOT.test(ua) && !GOOD_BOT.test(ua));
 
+const setSecurityHeaders = (res) => {
+  res.set("X-Content-Type-Options", "nosniff");
+  res.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  res.set("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
+  res.set("Cross-Origin-Resource-Policy", "same-site");
+  res.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload");
+  res.set("X-Permitted-Cross-Domain-Policies", "none");
+};
+
 exports.siteGate = onRequest(async (req, res) => {
+  setSecurityHeaders(res);
   const ua = req.headers["user-agent"] || "";
   const pathname = req.path || "";
 
@@ -146,8 +160,8 @@ const postOg = async (id) => {
     const image = firstImage(p.content) || avatar || LOGO;
 
     return {
-      title: `${title} — Wouaff`,
-      description: description || `Publication de @${pseudo} sur Wouaff`,
+      title: `${title} — Global`,
+      description: description || `Publication de @${pseudo} sur Global`,
       url: `${SITE}/posts/${encodeURIComponent(id)}`,
       image,
     };
@@ -173,8 +187,8 @@ const userOg = async (pseudo) => {
       if (isPrivateProfile(v)) {
         // Do not leak the bio/avatar of a private profile in link previews.
         return {
-          title: `@${name} — Wouaff`,
-          description: "Profil privé sur Wouaff",
+          title: `@${name} — Global`,
+          description: "Profil privé sur Global",
           url: `${SITE}/@${encodeURIComponent(name)}`,
           image: LOGO,
         };
@@ -198,6 +212,7 @@ const userOg = async (pseudo) => {
 };
 
 exports.ogPreview = functions.https.onRequest(async (req, res) => {
+  setSecurityHeaders(res);
   const ua = req.headers["user-agent"] || "";
   const pathname = req.path || "/";
 
@@ -224,6 +239,21 @@ exports.ogPreview = functions.https.onRequest(async (req, res) => {
 
   res.set("Content-Type", "text/html; charset=utf-8");
   res.status(200).send(ogPage(data));
+});
+
+// Purge any legacy escrowed E2EE private keys (now owner-unwritable) and
+// notification data when an account is deleted.
+exports.cleanupDeletedUser = onUserDeleted(async (event) => {
+  const uid = event.data.uid;
+  const updates = {};
+  [
+    `postit/e2eKeys/${uid}`,
+    `postit/notifications/${uid}`,
+    `postit/pushTokens/${uid}`,
+  ].forEach((p) => {
+    updates[p] = null;
+  });
+  await db.ref().update(updates);
 });
 
 // Sends a web push whenever a notification is created for a user.
@@ -271,3 +301,55 @@ exports.sendPushNotification = onValueCreated(
     );
   }
 );
+
+// Storage rules trust the declared Content-Type; verify the actual file bytes
+// and delete anything that is not really an image (blocks HTML/JS uploads).
+const IMAGE_MAGIC = [
+  { type: "image/jpeg", test: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
+  {
+    type: "image/png",
+    test: (b) =>
+      b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47,
+  },
+  {
+    type: "image/gif",
+    test: (b) => b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x38,
+  },
+  {
+    type: "image/webp",
+    test: (b) =>
+      b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 &&
+      b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50,
+  },
+];
+
+exports.verifyUploadedImage = onObjectFinalized(async (event) => {
+  const object = event.data;
+  if (!object.name || !object.name.startsWith("post-images/")) return;
+
+  const file = admin.storage().bucket(object.bucket).file(object.name);
+  const tmp = path.join(os.tmpdir(), "global-img-" + Date.now());
+  try {
+    await file.download({ destination: tmp });
+    const head = Buffer.alloc(12);
+    const fd = fs.openSync(tmp, "r");
+    try {
+      fs.readSync(fd, head, 0, 12, 0);
+    } finally {
+      fs.closeSync(fd);
+    }
+    const declared = String(object.contentType || "").toLowerCase();
+    const match = IMAGE_MAGIC.find((m) => m.type === declared);
+    if (!match || !match.test(head)) {
+      await file.delete({ ignoreNotFound: true });
+    }
+  } catch (e) {
+    console.log("verifyUploadedImage error", e.message);
+  } finally {
+    try {
+      fs.unlinkSync(tmp);
+    } catch (e) {
+      // Temp file already gone.
+    }
+  }
+});

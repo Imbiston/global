@@ -200,7 +200,6 @@ export const uploadGlobalImage = async (file) => {
     const url = await uploadToRtdb(fitted.blob, mime, fitted.width, fitted.height);
     return { url };
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
@@ -231,13 +230,11 @@ export const uploadPostImage = async (file) => {
         const url = await uploadToImgur(blob, mime);
         return { url };
       } catch (imgurErr) {
-        console.log("imgur upload failed, falling back to RTDB", imgurErr);
       }
     }
     const url = await uploadToRtdb(blob, mime, width, height);
     return { url };
   } catch (err) {
-    console.log(err);
     return { error: friendlyError(err) };
   }
 };
