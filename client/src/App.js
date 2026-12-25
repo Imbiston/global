@@ -78,6 +78,13 @@ const LegacyRedirect = ({ base }) => {
 };
 
 function App() {
+  // Embedded posts live in third-party iframes: they must render ONLY the
+  // post (EmbedView), never the app's global dialogs, update notices,
+  // shortcuts, session restore or service worker.
+  const isEmbedRoute =
+    typeof window !== "undefined" &&
+    window.location.pathname.startsWith("/embed/");
+
   const [preference, setPreference] = useState(
     () => localStorage.getItem("Global:theme") || "dark"
   );
@@ -110,6 +117,7 @@ function App() {
   // Warm the heaviest route chunks once the browser is idle so navigation
   // (messages, profile, certification...) feels instant.
   useEffect(() => {
+    if (isEmbedRoute) return undefined;
     const prefetch = () => {
       import("./components/views/MessengerView");
       import("./components/views/ProfileView");
@@ -126,11 +134,12 @@ function App() {
 
   // Foreground push messages; background ones are handled by the service
   // worker (public/firebase-messaging-sw.js).
-  useEffect(() => listenForegroundPush(), []);
+  useEffect(() => (isEmbedRoute ? undefined : listenForegroundPush()), []);
 
   // Without Cloud Functions there is no server to send push to a closed app,
   // so show local notifications while a tab is open (even in background).
   useEffect(() => {
+    if (isEmbedRoute) return undefined;
     let stopLocal = () => {};
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       stopLocal();
@@ -145,6 +154,7 @@ function App() {
   // Motion preference ("system" | "reduce" | "full"), applied via
   // html[data-motion] and the CSS in index.css.
   useEffect(() => {
+    if (isEmbedRoute) return undefined;
     const apply = () => {
       let value = "system";
       try {
@@ -162,6 +172,7 @@ function App() {
   // Register the service worker in production for offline support and
   // background push (it is a no-op in development).
   useEffect(() => {
+    if (isEmbedRoute) return undefined;
     if (process.env.NODE_ENV !== "production") return undefined;
     if (!("serviceWorker" in navigator)) return undefined;
     navigator.serviceWorker
@@ -171,6 +182,7 @@ function App() {
   }, []);
 
   useEffect(() => {
+    if (isEmbedRoute) return undefined;
     restoreSession();
 
     // Replay like/unlike actions queued while offline: once at startup
@@ -202,6 +214,23 @@ function App() {
       window.removeEventListener("online", flush);
     };
   }, []);
+
+  if (isEmbedRoute) {
+    return (
+      <I18nProvider>
+        <BrowserRouter
+          future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+        >
+          <Suspense fallback={null}>
+            <Routes>
+              <Route path="/embed/p/:id" element={<EmbedView />} />
+              <Route path="*" element={<EmbedView />} />
+            </Routes>
+          </Suspense>
+        </BrowserRouter>
+      </I18nProvider>
+    );
+  }
 
   return (
     <I18nProvider>

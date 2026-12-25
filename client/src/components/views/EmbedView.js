@@ -1,5 +1,6 @@
 import {
   Box,
+  CssBaseline,
   Divider,
   Link as MuiLink,
   Stack,
@@ -135,6 +136,7 @@ const EmbedView = () => {
 
   return (
     <ThemeProvider theme={theme}>
+      <CssBaseline />
       <Box
         sx={{
           height: "100vh",
