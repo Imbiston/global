@@ -232,7 +232,7 @@ const Navbar = ({ hideOnLg = false }) => {
               <Button variant="text" sx={{ minWidth: 80 }} href="/signup">
                 {t("auth.signup")}
               </Button>
-              <Button variant="text" sx={{ minWidth: 65 }} href="/login">
+              <Button variant="text" sx={{ minWidth: 65, mt: -4 }} href="/login">
                 {t("auth.login")}
               </Button>
             </>
