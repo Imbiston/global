@@ -259,8 +259,8 @@ const buildTheme = (mode = "light") =>
     MuiTooltip: {
       styleOverrides: {
         tooltip: {
-          fontSize: 12,
-          fontWeight: 600,
+          // Removed default background/color so the inline sx can set them
+          // per-component; keep only the squircle corner shape.
           borderRadius: 8,
           cornerShape: "squircle",
         },

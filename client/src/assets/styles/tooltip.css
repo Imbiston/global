@@ -1,0 +1,61 @@
+/* Tooltip global style for Global — dark theme, squircle corners,
+   subtle arrow, and colors that match the site palette.
+   Usage: add the class .tooltip-wrapper on a parent element that wraps
+   an icon (or any element) and set the data-tooltip attribute with the
+   title text. The Tooltip component from MUI can also use these rules
+   via its sx prop. */
+.tooltip-wrapper {
+  position: relative;
+  display: inline-inline-block;
+}
+.tooltip-wrapper .global-tooltip {
+  position: absolute;
+  z-index: 1000;
+  /* Start hidden */
+  opacity: 0;
+  visibility: hidden;
+  /* Transition for smooth show/hide */
+  transition: opacity 0.2s ease, visibility 0.2s ease,
+    top 0.2s ease, left 0.2s ease;
+  /* --- Design --- */
+  background-color: #1976d2; /* Global blue */
+  color: #ffffff;           /* White text on blue */
+  padding: 6px 10px;
+  /* Squircle corner, matching site's cornerShape "squircle" */
+  border-radius: 8px;
+  border-radius: min(8px, 3vw);
+  font-size: 12px;
+  font-weight: 600;
+  /* Small arrow pointing from the tooltip to the trigger */
+  margin: 0;
+  /* Keep the tooltip from being too wide on small screens */
+  max-width: 200px;
+  word-wrap: break-word;
+  /* Shadow for lift effect */
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+/* Show when hovered on the wrapper */
+.tooltip-wrapper:hover .global-tooltip {
+  opacity: 1;
+  visibility: visible;
+  /* Slight upward lift on hover */
+  top: -44px;
+}
+/* Optional: arrow element (can be added via ::before/::after in HTML) */
+/* Example arrow (uncomment if you want a CSS arrow): */
+/* .global-tooltip::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  margin-left: -5px;
+  top: -10px;
+  border: 5px solid transparent;
+  border-top-color: #1976d2;
+} */
+
+/* RTL support: flip the arrow/position when dir="rtl" */
+.tooltip-wrapper[dir="rtl"] .global-tooltip {
+  left: auto;
+  right: 0;
+  transform: translateX(50%);
+}
