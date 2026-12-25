@@ -24,6 +24,7 @@ import {
 import React, { useEffect, useRef, useState } from "react";
 import { uploadGlobalImage } from "../api/images";
 import { isReservedUsername } from "../helpers/reservedUsernames";
+import { cleanIdentifierInput } from "../helpers/identifier";
 import { useI18n } from "../helpers/i18n";
 import { looksLikeUrl, normalizeWebsite } from "../helpers/validation";
 import { getTierForUid } from "./CertifiedBadge";
@@ -183,7 +184,7 @@ const ProfileEditDialog = ({
   };
 
   const handleSubmit = () => {
-    const nextUsername = username.trim();
+    const nextUsername = cleanIdentifierInput(username);
 
     if (!nextUsername) {
       setFieldError(t("profileEdit.usernameEmpty"));

@@ -62,8 +62,9 @@ import {
   getModerationStatus,
   invalidateModeration,
 } from "../helpers/moderation";
+import { IDENTIFIER_REGEX, cleanIdentifierInput } from "../helpers/identifier";
 
-const uidForPseudo = async (pseudo) => {
+export const uidForPseudo = async (pseudo) => {
   const snap = await get(ref(db, "wouaffIds/" + pseudoToKey(pseudo)));
   return snap.exists() ? snap.val() : null;
 };
@@ -642,7 +643,7 @@ const getCertificationRequest = async (user) => {
   }
 };
 
-const USERNAME_REGEX = /^[a-z0-9][a-z0-9._]{2,29}$/;
+const USERNAME_REGEX = IDENTIFIER_REGEX;
 
 // Canonical form of an email address: sub-addressing ("+tag") is removed for
 // every domain, and Gmail dots are removed too (Gmail ignores both).
@@ -660,7 +661,7 @@ export const normalizeEmail = (email) => {
 };
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const USERNAME_ERROR =
-  "Username must be 3-30 characters: lowercase letters, numbers, _ and .";
+  "Identifier must be 3-30 characters: lowercase letters, numbers, ., _ and - (no dot at the end)";
 
 // Certification system: VIP badge is shown only when the user is flagged
 // in the staff-only "certifications" node (certifications/{uid} === true).
@@ -1009,13 +1010,9 @@ const loginWithGoogle = async () => {
     let profile = await fetchProfile(uid).catch(() => null);
 
     if (!profile || !profile.pseudo) {
-      const base = String(
+      const base = cleanIdentifierInput(
         authUser.displayName || (authUser.email || "").split("@")[0] || "user"
-      )
-        .toLowerCase()
-        .replace(/[^a-z0-9._]/g, "")
-        .replace(/^[^a-z0-9]+/, "")
-        .slice(0, 26);
+      ).slice(0, 26);
       const rootName =
         base.length >= 3 ? base : ("user" + uid.slice(0, 4)).toLowerCase();
       // Claim the pseudo atomically (the rules only allow creating it for

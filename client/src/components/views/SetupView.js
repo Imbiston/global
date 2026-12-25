@@ -10,7 +10,6 @@ import {
   Step,
   StepLabel,
   Stepper,
-  TextField,
   Typography,
 } from "@mui/material";
 import React, { useEffect, useMemo, useState } from "react";
@@ -30,9 +29,14 @@ import {
   loginUser,
   profileToUser,
 } from "../../helpers/authHelper";
-import { getRecommendedUsers, updateUser } from "../../api/users";
+import { getRecommendedUsers, uidForPseudo, updateUser } from "../../api/users";
 import { getAllPosts } from "../../api/posts";
+import {
+  cleanIdentifierInput,
+  isValidIdentifier,
+} from "../../helpers/identifier";
 import { useI18n } from "../../helpers/i18n";
+import IdentifierField from "../IdentifierField";
 import UserAvatar from "../UserAvatar";
 import FollowButton from "../FollowButton";
 import ProfileEditDialog from "../ProfileEditDialog";
@@ -68,6 +72,9 @@ const SetupView = ({ demo = false }) => {
   const [profileUser, setProfileUser] = useState(null);
   const [bio, setBio] = useState("");
   const [pseudo, setPseudo] = useState("");
+  const [identifierTaken, setIdentifierTaken] = useState(false);
+  const [identifierError, setIdentifierError] = useState("");
+  const [shakeSignal, setShakeSignal] = useState(0);
   const [savingPseudo, setSavingPseudo] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -163,14 +170,49 @@ const SetupView = ({ demo = false }) => {
     );
   };
 
+  const handlePseudoChange = (value) => {
+    setPseudo(value);
+    setIdentifierError("");
+  };
+
   const savePseudo = async () => {
-    const value = pseudo.trim().toLowerCase();
+    const value = cleanIdentifierInput(pseudo);
     if (!user || !value || savingPseudo) return;
     if (profileUser && value === profileUser.username) return;
+    setIdentifierError("");
+
+    if (!isValidIdentifier(value)) {
+      setShakeSignal((s) => s + 1);
+      setIdentifierError(t("signup.usernameInvalid"));
+      return;
+    }
+
+    const owner = await uidForPseudo(value).catch(() => null);
+    if (owner && owner !== uid) {
+      setIdentifierTaken(true);
+      setShakeSignal((s) => s + 1);
+      return;
+    }
+
     setSavingPseudo(true);
     const data = await updateUser(user, { username: value });
     setSavingPseudo(false);
-    if (data.error) return;
+    if (data.error) {
+      if (/taken/i.test(data.error)) {
+        setIdentifierTaken(true);
+        setShakeSignal((s) => s + 1);
+      } else if (/profanity/i.test(data.error)) {
+        setIdentifierError(t("authError.usernameProfanity"));
+        setShakeSignal((s) => s + 1);
+      } else if (/URL/i.test(data.error)) {
+        setIdentifierError(t("authError.usernameUrl"));
+        setShakeSignal((s) => s + 1);
+      } else {
+        setIdentifierError(data.error);
+      }
+      return;
+    }
+    setIdentifierTaken(false);
     const newName = data.username || value;
     loginUser({ ...user, username: newName, pseudo: newName });
     setProfileUser((u) => ({ ...(u || {}), username: newName }));
@@ -300,15 +342,16 @@ const SetupView = ({ demo = false }) => {
               spacing={1}
               sx={{ width: "100%", maxWidth: 380 }}
             >
-              <TextField
+              <IdentifierField
                 size="small"
-                fullWidth
-                label={t("setup.username")}
                 value={pseudo}
-                onChange={(e) => setPseudo(e.target.value)}
+                onChange={handlePseudoChange}
+                currentUid={uid}
                 disabled={demo}
-                inputProps={{ maxLength: 30 }}
-                sx={{ "& .MuiOutlinedInput-root": { borderRadius: "16px" } }}
+                helperText={t("setup.usernameHint")}
+                errorText={identifierError}
+                shakeSignal={shakeSignal}
+                onUnavailableChange={setIdentifierTaken}
               />
               <Button
                 variant="outlined"
@@ -316,9 +359,10 @@ const SetupView = ({ demo = false }) => {
                 disabled={
                   demo ||
                   savingPseudo ||
-                  !pseudo.trim() ||
+                  identifierTaken ||
+                  !cleanIdentifierInput(pseudo) ||
                   (profileUser &&
-                    pseudo.trim().toLowerCase() === profileUser.username)
+                    cleanIdentifierInput(pseudo) === profileUser.username)
                 }
                 sx={{
                   borderRadius: 999,
