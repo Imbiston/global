@@ -24,12 +24,15 @@ const IdentifierField = ({
   errorText,
   shakeSignal,
   onUnavailableChange,
+  onCheckingChange,
   sx,
 }) => {
   const { t } = useI18n();
   const wrapRef = useRef(null);
   const onUnavailableRef = useRef(onUnavailableChange);
   onUnavailableRef.current = onUnavailableChange;
+  const onCheckingRef = useRef(onCheckingChange);
+  onCheckingRef.current = onCheckingChange;
   const [taken, setTaken] = useState(false);
 
   const triggerShake = useCallback(() => {
@@ -46,10 +49,12 @@ const IdentifierField = ({
     if (!isValidIdentifier(clean)) {
       setTaken(false);
       onUnavailableRef.current?.(false);
+      onCheckingRef.current?.(false);
       return undefined;
     }
 
     let cancelled = false;
+    onCheckingRef.current?.(true);
     const timer = setTimeout(async () => {
       const available = await isPseudoAvailable(clean, currentUid).catch(
         () => true
@@ -58,12 +63,14 @@ const IdentifierField = ({
       const isTaken = !available;
       setTaken(isTaken);
       onUnavailableRef.current?.(isTaken);
+      onCheckingRef.current?.(false);
       if (isTaken) triggerShake();
     }, 250);
 
     return () => {
       cancelled = true;
       clearTimeout(timer);
+      onCheckingRef.current?.(false);
     };
   }, [value, currentUid, triggerShake]);
 

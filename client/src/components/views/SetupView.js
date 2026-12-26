@@ -18,7 +18,6 @@ import {
   Check,
   Eye,
   MagicWand,
-  UserCircle,
   Users,
 } from "@phosphor-icons/react";
 import { ref, update } from "firebase/database";
@@ -39,7 +38,6 @@ import { useI18n } from "../../helpers/i18n";
 import IdentifierField from "../IdentifierField";
 import UserAvatar from "../UserAvatar";
 import FollowButton from "../FollowButton";
-import ProfileEditDialog from "../ProfileEditDialog";
 import AuthBrandPanel from "../AuthBrandPanel";
 
 // Topics always proposed, completed with the site's trending hashtags.
@@ -73,10 +71,10 @@ const SetupView = ({ demo = false }) => {
   const [bio, setBio] = useState("");
   const [pseudo, setPseudo] = useState("");
   const [identifierTaken, setIdentifierTaken] = useState(false);
+  const [identifierChecking, setIdentifierChecking] = useState(false);
   const [identifierError, setIdentifierError] = useState("");
   const [shakeSignal, setShakeSignal] = useState(0);
   const [savingPseudo, setSavingPseudo] = useState(false);
-  const [editOpen, setEditOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [allPosts, setAllPosts] = useState([]);
   const [recommended, setRecommended] = useState([]);
@@ -175,10 +173,11 @@ const SetupView = ({ demo = false }) => {
     setIdentifierError("");
   };
 
-  const savePseudo = async () => {
+  // The pseudo is written to the database ONLY here, when the member clicks
+  // "Next". Typing only updates local state and checks availability (read-only).
+  const savePseudoAndContinue = async () => {
     const value = cleanIdentifierInput(pseudo);
-    if (!user || !value || savingPseudo) return;
-    if (profileUser && value === profileUser.username) return;
+    if (demo || !user || !value || savingPseudo || identifierChecking) return;
     setIdentifierError("");
 
     if (!isValidIdentifier(value)) {
@@ -191,6 +190,12 @@ const SetupView = ({ demo = false }) => {
     if (!available) {
       setIdentifierTaken(true);
       setShakeSignal((s) => s + 1);
+      return;
+    }
+
+    // Already the official pseudo: no redundant write, just move on.
+    if (profileUser && value === profileUser.username) {
+      setStep(1);
       return;
     }
 
@@ -209,6 +214,7 @@ const SetupView = ({ demo = false }) => {
         setShakeSignal((s) => s + 1);
       } else {
         setIdentifierError(data.error);
+        setShakeSignal((s) => s + 1);
       }
       return;
     }
@@ -217,7 +223,15 @@ const SetupView = ({ demo = false }) => {
     loginUser({ ...user, username: newName, pseudo: newName });
     setProfileUser((u) => ({ ...(u || {}), username: newName }));
     setPseudo(newName);
+    setStep(1);
   };
+
+  const canContinueStep0 =
+    !demo &&
+    !savingPseudo &&
+    !identifierChecking &&
+    !identifierTaken &&
+    isValidIdentifier(cleanIdentifierInput(pseudo));
 
   const finish = async (skip = false) => {
     if (demo) {
@@ -239,32 +253,6 @@ const SetupView = ({ demo = false }) => {
     }
     setSaving(false);
     navigate("/");
-  };
-
-  const handleSaveProfile = async (values) => {
-    if (!user || saving) return;
-    setSaving(true);
-    const data = await updateUser(user, {
-      username: values.username,
-      avatarUrl: values.avatarUrl,
-      bannerUrl: values.bannerUrl,
-      bannerColor: values.bannerColor,
-      biography: values.biography || "",
-      city: values.city || "",
-      country: values.country || "",
-      website: values.website || "",
-    });
-    setSaving(false);
-    if (!data.error) {
-      setBio(values.biography || "");
-      setProfileUser((u) => ({
-        ...(u || {}),
-        username: data.username || values.username,
-        avatarUrl: values.avatarUrl,
-        biography: values.biography,
-      }));
-      setEditOpen(false);
-    }
   };
 
   const steps = [t("setup.stepProfile"), t("setup.stepInterests"), t("setup.stepFollow")];
@@ -336,14 +324,10 @@ const SetupView = ({ demo = false }) => {
               {bio || t("setup.noBio")}
             </Typography>
 
-            {/* The pseudo is chosen here, after signup. */}
-            <Stack
-              direction="row"
-              spacing={1}
-              sx={{ width: "100%", maxWidth: 380 }}
-            >
+            {/* The pseudo is chosen here, after signup, and saved only when
+                the member clicks the "Next" button below. */}
+            <Box sx={{ width: "100%", maxWidth: 380 }}>
               <IdentifierField
-                size="small"
                 value={pseudo}
                 onChange={handlePseudoChange}
                 currentUid={uid}
@@ -352,41 +336,9 @@ const SetupView = ({ demo = false }) => {
                 errorText={identifierError}
                 shakeSignal={shakeSignal}
                 onUnavailableChange={setIdentifierTaken}
+                onCheckingChange={setIdentifierChecking}
               />
-              <Button
-                variant="outlined"
-                onClick={savePseudo}
-                disabled={
-                  demo ||
-                  savingPseudo ||
-                  identifierTaken ||
-                  !cleanIdentifierInput(pseudo) ||
-                  (profileUser &&
-                    cleanIdentifierInput(pseudo) === profileUser.username)
-                }
-                sx={{
-                  borderRadius: 999,
-                  textTransform: "none",
-                  flexShrink: 0,
-                }}
-              >
-                {t("setup.saveUsername")}
-              </Button>
-            </Stack>
-
-            <Button
-              variant="outlined"
-              startIcon={<UserCircle size={20} />}
-              onClick={() => setEditOpen(true)}
-              disabled={demo}
-            >
-              {t("setup.editProfile")}
-            </Button>
-            {demo && (
-              <Typography variant="caption" color="text.secondary">
-                {t("setup.demoEditHint")}
-              </Typography>
-            )}
+            </Box>
           </Stack>
         )}
 
@@ -481,7 +433,10 @@ const SetupView = ({ demo = false }) => {
           {step < 2 ? (
             <Button
               variant="contained"
-              onClick={() => setStep((s) => s + 1)}
+              onClick={
+                step === 0 ? savePseudoAndContinue : () => setStep((s) => s + 1)
+              }
+              disabled={step === 0 ? !canContinueStep0 : false}
               startIcon={step === 0 ? <Check size={18} /> : <MagicWand size={18} />}
               sx={{
                 borderRadius: 999,
@@ -509,29 +464,20 @@ const SetupView = ({ demo = false }) => {
             </Button>
           )}
         </Stack>
-        <Box sx={{ textAlign: "center", mt: 1 }}>
-          <Button
-            size="small"
-            color="inherit"
-            onClick={() => finish(true)}
-            disabled={saving}
-            sx={{ textTransform: "none" }}
-          >
-            {t("setup.skip")}
-          </Button>
-        </Box>
+        {step > 0 && (
+          <Box sx={{ textAlign: "center", mt: 1 }}>
+            <Button
+              size="small"
+              color="inherit"
+              onClick={() => finish(true)}
+              disabled={saving}
+              sx={{ textTransform: "none" }}
+            >
+              {t("setup.skip")}
+            </Button>
+          </Box>
+        )}
       </Card>
-
-      {editOpen && profileUser && (
-        <ProfileEditDialog
-          open={editOpen}
-          user={profileUser}
-          onClose={() => setEditOpen(false)}
-          onSave={handleSaveProfile}
-          saving={saving}
-          error=""
-        />
-      )}
       </Box>
 
       <AuthBrandPanel />

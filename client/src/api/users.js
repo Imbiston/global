@@ -2,6 +2,7 @@ import {
   createUserWithEmailAndPassword,
   deleteUser,
   GoogleAuthProvider,
+  reauthenticateWithPopup,
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
@@ -772,9 +773,6 @@ const getUserBadge = async (uid) => {
 
 const signup = async (user) => {
   try {
-    const rl = hitRateLimit("signup", 5, 10 * 60 * 1000);
-    if (!rl.allowed) return { error: rateLimitError(rl.retryAfterSec) };
-
     const { username, email, password, acceptedTerms, ageConfirmed } = user;
 
     if (!(email && password)) {
@@ -840,6 +838,10 @@ const signup = async (user) => {
     if (filter.isProfane(pseudo)) {
       return { error: "Username cannot contain profanity" };
     }
+
+    // Only count real account-creation attempts, not form typos.
+    const rl = hitRateLimit("signup", 5, 10 * 60 * 1000);
+    if (!rl.allowed) return { error: rateLimitError(rl.retryAfterSec) };
 
     const cred = await createUserWithEmailAndPassword(
       auth,
@@ -1018,14 +1020,14 @@ const signup = async (user) => {
 
 const login = async (user) => {
   try {
-    const rl = hitRateLimit("login", 8, 5 * 60 * 1000);
-    if (!rl.allowed) return { error: rateLimitError(rl.retryAfterSec) };
-
     const { email, password } = user;
 
     if (!(email && password)) {
       return { error: "All input required" };
     }
+
+    const rl = hitRateLimit("login", 8, 5 * 60 * 1000);
+    if (!rl.allowed) return { error: rateLimitError(rl.retryAfterSec) };
 
     // Sign in with the canonical email, but keep older alias accounts
     // (created before the normalization) working.
@@ -1079,15 +1081,18 @@ const loginWithGoogle = async () => {
       // yourself), retrying on a collision or on RTDB token lag after the
       // fresh Google sign-in, then write the profile. If the profile fails
       // the claim is rolled back so the pseudo is never left orphaned.
-      let candidate = rootName;
+      // Generate distinct, valid candidates (root, root1, root2, …).
+      const makeCandidate = (n) => {
+        const suffix = n > 0 ? String(n) : "";
+        return (rootName.slice(0, 30 - suffix.length) + suffix).slice(0, 30);
+      };
+      let candidate = makeCandidate(0);
       let claimedKey = null;
       let tokenRetried = false;
       for (let attempt = 0; attempt < 10 && !claimedKey; attempt++) {
+        candidate = makeCandidate(attempt);
         const key = "wouaffIds/" + pseudoToKey(candidate);
-        if (!(await isPseudoAvailable(candidate, uid))) {
-          candidate = (rootName.slice(0, 26) + (attempt > 4 ? attempt - 1 : attempt + 1)).slice(0, 30);
-          continue;
-        }
+        if (!(await isPseudoAvailable(candidate, uid))) continue;
         const existingOwner = await uidForPseudo(candidate);
         const allowTakeover = Boolean(
           existingOwner &&
@@ -1111,19 +1116,17 @@ const loginWithGoogle = async () => {
             attempt -= 1;
             continue;
           }
-          if (denied) {
-            candidate = (rootName.slice(0, 26) + (attempt > 4 ? attempt - 1 : attempt + 1)).slice(0, 30);
-            continue;
-          }
+          if (denied) continue;
           throw claimErr;
         }
         if (claim.committed && claim.snapshot.val() === uid) {
           claimedKey = key;
-        } else {
-          candidate = (rootName.slice(0, 26) + (attempt + 1)).slice(0, 30);
         }
       }
       if (!claimedKey) {
+        // Never leave a signed-in Google user with no profile: they would be
+        // stuck on every subsequent login.
+        await signOut(auth).catch(() => {});
         return { error: "Could not create your profile. Try again." };
       }
       const now = Date.now();
@@ -1155,6 +1158,7 @@ const loginWithGoogle = async () => {
         }
       } catch (profileErr) {
         await remove(ref(db, claimedKey)).catch(() => {});
+        await signOut(auth).catch(() => {});
         return { error: friendlyError(profileErr) };
       }
       // Same legal consent record as a normal signup (best effort).
@@ -1595,6 +1599,35 @@ const setPinnedPost = async (user, postId) => {
   }
 };
 
+// Firebase Auth requires a recent login to call deleteUser(). Refreshing the
+// session BEFORE deleting any data avoids a half-deleted account (and keeps
+// the email usable again immediately once the account is removed).
+const ensureFreshAuthSession = async (allowPopup = true) => {
+  const current = auth.currentUser;
+  if (!current) return { ok: false, error: "Invalid user session" };
+  const lastLogin = Number(current.metadata && current.metadata.lastLoginAt);
+  if (!lastLogin || Date.now() - lastLogin < 4 * 60 * 1000) {
+    return { ok: true };
+  }
+  const isGoogle = (current.providerData || []).some(
+    (p) => p.providerId === "google.com"
+  );
+  if (allowPopup && isGoogle) {
+    try {
+      await reauthenticateWithPopup(current, new GoogleAuthProvider());
+      return { ok: true };
+    } catch (err) {
+      if (err && err.code === "auth/popup-closed-by-user") {
+        return { ok: false, error: "Google confirmation was cancelled" };
+      }
+    }
+  }
+  return {
+    ok: false,
+    error: "For security, please log out, log back in, then delete your account",
+  };
+};
+
 const deleteAccount = async (user) => {
   try {
     const uid = user && (user.userId || user._id);
@@ -1603,11 +1636,13 @@ const deleteAccount = async (user) => {
     }
 
     // Security: ensure we have a valid user ID and the session is recent.
-    // deleteUser() below will throw auth/requires-recent-login if the token
-    // is too old, so we check proactively and give a clear message.
+    // Check this before wiping RTDB so a stale session never leaves data
+    // deleted while the Auth account (and its email) still exists.
     if (!auth.currentUser || auth.currentUser.uid !== uid) {
       return { error: "Invalid user session" };
     }
+    const fresh = await ensureFreshAuthSession();
+    if (!fresh.ok) return { error: fresh.error };
 
     const P = "postit";
     const sessionUser = { ...user, userId: uid };
@@ -1745,9 +1780,18 @@ const deleteAccount = async (user) => {
         ? (attributionSnap.val() || {}).inviterUid
         : null;
 
+    const currentProfile = await fetchProfile(uid).catch(() => null);
+    const pseudoKeys = [
+      ...new Set(
+        [user.username, currentProfile && currentProfile.pseudo]
+          .filter(Boolean)
+          .map(pseudoToKey)
+      ),
+    ];
+
     const cleanupPaths = [
       `profils/${uid}`,
-      `wouaffIds/${pseudoToKey(user.username)}`,
+      ...pseudoKeys.map((key) => `wouaffIds/${key}`),
       `postit/pubkeys/${uid}`,
       `postit/pubkeyHistory/${uid}`,
       `postit/e2eKeys/${uid}`,
@@ -1775,22 +1819,23 @@ const deleteAccount = async (user) => {
       )
     );
 
-    // 6. Delete the Firebase Auth account itself.
-    // This requires a recent login token; the caller will receive a clear
-    // message if the session has expired.
+    // 6. Delete the Firebase Auth account itself so the email is released
+    // and can be used again for a new account.
     localStorage.removeItem("user");
     try {
       await deleteUser(auth);
     } catch (delErr) {
-      // If the token is too old, ask the user to re‑login first.
       if (delErr && delErr.code === "auth/requires-recent-login") {
-        return {
-          error:
-            "For security, please log out, log back in, then delete your account",
-        };
+        const again = await ensureFreshAuthSession();
+        if (again.ok) {
+          await deleteUser(auth);
+        } else {
+          await signOut(auth).catch(() => {});
+          return { error: again.error };
+        }
+      } else {
+        throw delErr;
       }
-      // Otherwise re‑throw so the outer catch can handle it.
-      throw delErr;
     }
 
     return { success: true };
@@ -1812,6 +1857,13 @@ const purgeUnverifiedAccount = async () => {
   if (!user) return { success: true };
   const uid = user.uid;
   try {
+    // Automatic purge: never open a popup without a user gesture.
+    const fresh = await ensureFreshAuthSession(false);
+    if (!fresh.ok) {
+      await signOut(auth).catch(() => {});
+      localStorage.removeItem("user");
+      return { success: false, error: fresh.error };
+    }
     const profile = await fetchProfile(uid).catch(() => null);
     const pseudo = profile && profile.pseudo;
     let claimStillOurs = false;
@@ -1840,8 +1892,10 @@ const purgeUnverifiedAccount = async () => {
     try {
       await deleteUser(user);
     } catch (e) {
-      // If re-authentication is required, at least end the session: the
-      // abandoned claim can still be taken over by the database rules.
+      // Retry after re-authentication when possible, otherwise at least end
+      // the session so the user isn't locked into an abandoned email.
+      const again = await ensureFreshAuthSession(false).catch(() => ({ ok: false }));
+      if (again.ok) await deleteUser(user).catch(() => {});
       await signOut(auth).catch(() => {});
     }
     localStorage.removeItem("user");
