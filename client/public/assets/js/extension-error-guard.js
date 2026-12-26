@@ -45,4 +45,23 @@
     },
     true
   );
+
+  // Chrome can still surface the extension's rejected message channel as a
+  // console error before/outside the page's unhandledrejection event.
+  // Filter only this exact known extension message; keep every real error.
+  if (window.console && typeof window.console.error === "function") {
+    var originalError = window.console.error.bind(window.console);
+    window.console.error = function () {
+      var first = arguments && arguments[0];
+      if (
+        (typeof first === "string" && isKnownExtensionNoise(first)) ||
+        (first &&
+          typeof first.message === "string" &&
+          isKnownExtensionNoise(first.message))
+      ) {
+        return;
+      }
+      return originalError.apply(window.console, arguments);
+    };
+  }
 })();
