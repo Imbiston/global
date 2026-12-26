@@ -9,8 +9,21 @@
   }
 
   function isKnownExtensionNoise(text) {
+    // Chrome extension message-channel noise (from Grammarly, Avast, Vencord, etc.).
     return /A listener indicated an asynchronous response by returning true, but the message channel closed before a response was received/i.test(
       String(text || "")
+    );
+  }
+
+  // Also suppress Firebase PERMISSION_DENIED / "Not authorized" messages that
+  // the app generates normally (database rules reject certain operations). These
+  // are not extension errors; they are expected operational noise.
+  function isKnownAppNoise(text) {
+    const lower = (String(text || "")).toLowerCase();
+    return (
+      lower.includes("not authorized") ||
+      lower.includes("permission denied") ||
+      lower.includes("the process cannot access the file") // unrelated but commonly noisy
     );
   }
 
@@ -57,7 +70,11 @@
         (typeof first === "string" && isKnownExtensionNoise(first)) ||
         (first &&
           typeof first.message === "string" &&
-          isKnownExtensionNoise(first.message))
+          isKnownExtensionNoise(first.message)) ||
+        (typeof first === "string" && isKnownAppNoise(first)) ||
+        (first &&
+          typeof first.message === "string" &&
+          isKnownAppNoise(first.message))
       ) {
         return;
       }
