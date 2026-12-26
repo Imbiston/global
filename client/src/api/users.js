@@ -98,16 +98,21 @@ const isAbandonedClaim = async (ownerUid) => {
     const profile = snap.val() || {};
     // A verified account keeps its identifier forever.
     if (profile.emailVerified === true) return false;
+    // For accounts created before the verification system was added,
+    // consider them abandoned after 7 days to allow new users to claim.
+    if (typeof profile.createdAt === "number") {
+      const oldWindow = 7 * 24 * 60 * 60 * 1000; // 7 days
+      return profile.createdAt + oldWindow < Date.now();
+    }
+    // For newer accounts, use the 24h verification window.
     if (typeof profile.verificationExpiresAt === "number") {
       return profile.verificationExpiresAt < Date.now();
     }
-    if (typeof profile.createdAt === "number") {
-      return profile.createdAt + VERIFY_WINDOW_MS < Date.now();
-    }
+    // No recognizable date → assume not abandoned (safe default).
+    return false;
   } catch (e) {
     return false;
   }
-  return false;
 };
 
 export const isPseudoAvailable = async (pseudo, uid) => {
@@ -1077,10 +1082,10 @@ const loginWithGoogle = async () => {
       let candidate = rootName;
       let claimedKey = null;
       let tokenRetried = false;
-      for (let attempt = 0; attempt < 5 && !claimedKey; attempt++) {
+      for (let attempt = 0; attempt < 10 && !claimedKey; attempt++) {
         const key = "wouaffIds/" + pseudoToKey(candidate);
         if (!(await isPseudoAvailable(candidate, uid))) {
-          candidate = (rootName.slice(0, 26) + (attempt + 1)).slice(0, 30);
+          candidate = (rootName.slice(0, 26) + (attempt > 4 ? attempt - 1 : attempt + 1)).slice(0, 30);
           continue;
         }
         const existingOwner = await uidForPseudo(candidate);
@@ -1107,7 +1112,7 @@ const loginWithGoogle = async () => {
             continue;
           }
           if (denied) {
-            candidate = (rootName.slice(0, 26) + (attempt + 1)).slice(0, 30);
+            candidate = (rootName.slice(0, 26) + (attempt > 4 ? attempt - 1 : attempt + 1)).slice(0, 30);
             continue;
           }
           throw claimErr;
