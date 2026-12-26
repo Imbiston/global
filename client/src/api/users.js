@@ -856,8 +856,6 @@ const signup = async (user, _retried = false) => {
     // in Firebase Auth only (profils/{uid} is world-readable).
     const profile = {
       pseudo,
-      bio: "",
-      avatarUrl: "",
       status: "offline",
       createdAt: now,
       lastSeen: now,
