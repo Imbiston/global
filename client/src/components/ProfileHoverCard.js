@@ -49,7 +49,7 @@ const ProfileHoverCard = ({
       if (!uid) {
         try {
           const idSnap = await get(
-            ref(db, "wouaffIds/" + pseudoToKey(username))
+            ref(db, "usernames/" + pseudoToKey(username))
           );
           uid = idSnap.exists() ? idSnap.val() : null;
         } catch (err) {

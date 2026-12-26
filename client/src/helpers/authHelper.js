@@ -38,7 +38,7 @@ export const isCertifiedUsername = (name) =>
   );
 
 // Firebase RTDB keys cannot contain "." — encode it in pseudo index keys
-// so usernames like "foo.bar" don't corrupt the wouaffIds paths.
+// so usernames like "foo.bar" don't corrupt the usernames paths.
 // "%" is not allowed in usernames, so this encoding is unambiguous.
 export const pseudoToKey = (pseudo) =>
   "@" + String(pseudo || "").toLowerCase().replace(/\./g, "%2E");

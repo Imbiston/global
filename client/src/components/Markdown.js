@@ -401,7 +401,7 @@ const ProfileEmbedCard = ({ username, to }) => {
     (async () => {
       try {
         const idSnap = await get(
-          ref(db, "wouaffIds/" + pseudoToKey(username))
+          ref(db, "usernames/" + pseudoToKey(username))
         );
         if (!idSnap.exists()) {
           if (!cancelled) setProfile(null);

@@ -217,7 +217,7 @@ export const inviteToBusiness = async (owner, targetUsername, reason) => {
   try {
     if (!owner || !targetUsername) return { error: "Invalid business invite" };
     const normalized = String(targetUsername).replace(/^@/, "");
-    const idSnap = await get(ref(db, "wouaffIds/" + pseudoToKey(normalized)));
+    const idSnap = await get(ref(db, "usernames/" + pseudoToKey(normalized)));
     if (!idSnap.exists()) return { error: "Profile not found" };
     const targetUid = idSnap.val();
     if (targetUid === owner.userId) return { error: "You cannot invite yourself" };
@@ -386,7 +386,7 @@ const CertifiedBadge = ({
       let targetUid = uid;
       if (!targetUid && username) {
         try {
-          const idSnap = await get(ref(db, "wouaffIds/" + pseudoToKey(username)));
+          const idSnap = await get(ref(db, "usernames/" + pseudoToKey(username)));
           targetUid = idSnap.exists() ? idSnap.val() : null;
         } catch (err) {
           targetUid = null;

@@ -66,7 +66,7 @@ import {
 import { IDENTIFIER_REGEX, cleanIdentifierInput } from "../helpers/identifier";
 
 export const uidForPseudo = async (pseudo) => {
-  const snap = await get(ref(db, "wouaffIds/" + pseudoToKey(pseudo)));
+  const snap = await get(ref(db, "usernames/" + pseudoToKey(pseudo)));
   return snap.exists() ? snap.val() : null;
 };
 
@@ -126,11 +126,11 @@ export const isPseudoAvailable = async (pseudo, uid) => {
 const IDS_TTL = 5 * 60 * 1000;
 let idsCache = null;
 
-const getWouaffIds = async () => {
+const getusernames = async () => {
   if (idsCache && Date.now() - idsCache.time < IDS_TTL) {
     return idsCache.data;
   }
-  const snap = await get(ref(db, "wouaffIds"));
+  const snap = await get(ref(db, "usernames"));
   const data = snap.exists() ? snap.val() : {};
   idsCache = { data, time: Date.now() };
   return data;
@@ -856,7 +856,6 @@ const signup = async (user, _retried = false) => {
     // in Firebase Auth only (profils/{uid} is world-readable).
     const profile = {
       pseudo,
-      wouaffId: "@" + pseudo,
       bio: "",
       avatarUrl: "",
       status: "offline",
@@ -870,7 +869,7 @@ const signup = async (user, _retried = false) => {
     // it for yourself), then the profile is written. Any failure rolls the
     // claim back and deletes the Auth account, so an interrupted signup can
     // never leave inconsistent data behind.
-    const idKey = "wouaffIds/" + pseudoToKey(pseudo);
+    const idKey = "usernames/" + pseudoToKey(pseudo);
     const existingOwner = await uidForPseudo(pseudo);
     const allowTakeover = Boolean(
       existingOwner && (await isAbandonedClaim(existingOwner))
@@ -1125,7 +1124,7 @@ const loginWithGoogle = async () => {
       let tokenRetried = false;
       for (let attempt = 0; attempt < 10 && !claimedKey; attempt++) {
         candidate = makeCandidate(attempt);
-        const key = "wouaffIds/" + pseudoToKey(candidate);
+        const key = "usernames/" + pseudoToKey(candidate);
         if (!(await isPseudoAvailable(candidate, uid))) continue;
         const existingOwner = await uidForPseudo(candidate);
         const allowTakeover = Boolean(
@@ -1171,7 +1170,6 @@ const loginWithGoogle = async () => {
         : "";
       const profileUpdates = {
         [`/profils/${uid}/pseudo`]: candidate,
-        [`/profils/${uid}/wouaffId`]: "@" + candidate,
         [`/profils/${uid}/bio`]: "",
         [`/profils/${uid}/avatarUrl`]: googleAvatar,
         [`/profils/${uid}/status`]: "offline",
@@ -1354,7 +1352,7 @@ const getRandomUsers = async (query) => {
     let { size } = query || {};
     size = parseInt(size) || 5;
 
-    const users = idsToUsers(await getWouaffIds(), await getPrivateUids());
+    const users = idsToUsers(await getusernames(), await getPrivateUids());
 
     // Fisher-Yates shuffle, then take `size`
     for (let i = users.length - 1; i > 0; i--) {
@@ -1378,7 +1376,7 @@ const getRecommendedUsers = async (query) => {
       return getRandomUsers(query);
     }
 
-    const candidates = idsToUsers(await getWouaffIds(), await getPrivateUids());
+    const candidates = idsToUsers(await getusernames(), await getPrivateUids());
 
     const allPosts = await getAllPosts();
     const ranked = await rankUsersForUser(candidates, user.userId, allPosts);
@@ -1400,7 +1398,7 @@ const getFollowingUsers = async () => {
     if (!snap.exists()) return [];
 
     const byUid = {};
-    idsToUsers(await getWouaffIds(), await getPrivateUids()).forEach((u) => {
+    idsToUsers(await getusernames(), await getPrivateUids()).forEach((u) => {
       byUid[u.userId] = u;
     });
 
@@ -1422,7 +1420,7 @@ const searchUsers = async (query) => {
     if (!q) return [];
 
     const users = idsToUsers(
-      await getWouaffIds(),
+      await getusernames(),
       await getPrivateUids()
     ).filter((user) => user.username.toLowerCase().includes(q));
 
@@ -1463,11 +1461,10 @@ const updateUser = async (user, data) => {
         }
 
         updates["/profils/" + uid + "/pseudo"] = newPseudo;
-        updates["/profils/" + uid + "/wouaffId"] = "@" + newPseudo;
         if (oldPseudo) {
-          updates["/wouaffIds/" + pseudoToKey(oldPseudo)] = null;
+          updates["/usernames/" + pseudoToKey(oldPseudo)] = null;
         }
-        updates["/wouaffIds/" + pseudoToKey(newPseudo)] = uid;
+        updates["/usernames/" + pseudoToKey(newPseudo)] = uid;
         newUsername = newPseudo;
 
         // Keep denormalized posterPseudo in sync on existing posts
@@ -1826,7 +1823,7 @@ const deleteAccount = async (user) => {
 
     const cleanupPaths = [
       `profils/${uid}`,
-      ...pseudoKeys.map((key) => `wouaffIds/${key}`),
+      ...pseudoKeys.map((key) => `usernames/${key}`),
       `postit/pubkeys/${uid}`,
       `postit/pubkeyHistory/${uid}`,
       `postit/e2eKeys/${uid}`,
@@ -1921,7 +1918,7 @@ const purgeUnverifiedAccount = async () => {
       `postit/subscriptionTier/${uid}`,
     ];
     if (claimStillOurs && pseudo) {
-      paths.push(`wouaffIds/${pseudoToKey(pseudo)}`);
+      paths.push(`usernames/${pseudoToKey(pseudo)}`);
     }
     await Promise.all(paths.map((path) => remove(ref(db, path)).catch(() => {})));
     try {

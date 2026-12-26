@@ -63,7 +63,7 @@ const resolveAvatar = async (username) => {
   }
 
   try {
-    const idSnap = await get(ref(db, "wouaffIds/" + pseudoToKey(username)));
+    const idSnap = await get(ref(db, "usernames/" + pseudoToKey(username)));
     if (!idSnap.exists()) {
       avatarCache[username] = "";
       tierCache[username] = null;
