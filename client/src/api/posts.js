@@ -910,7 +910,7 @@ const flushPendingLikes = async (user) => {
 // node, no-ops when already in the desired state, and writes absolute
 // counters so the count self-heals instead of drifting.
 const syncLike = async (postId, user, wantLiked) => {
-  const uid = user.userId;
+  const uid = typeof user === "string" ? user : (user?.userId || user?._id);
   const snap = await get(ref(db, `${P}/postLikes/${postId}/${uid}`));
   const currently = snap.exists();
 

@@ -60,7 +60,7 @@ import {
 import { setPinnedPost } from "../api/users";
 import Moment from "react-moment";
 import { get, ref } from "firebase/database";
-import { db } from "../firebase";
+import { auth, db } from "../firebase";
 import { isLoggedIn } from "../helpers/authHelper";
 import {
   blockUser,
@@ -562,9 +562,10 @@ const PostCard = (props) => {
       newLiked ? previousCount + 1 : Math.max(0, previousCount - 1)
     );
 
+    const uid = auth.currentUser?.uid;
     const data = newLiked
-      ? await likePost(post._id, user)
-      : await unlikePost(post._id, user);
+      ? await likePost(post._id, uid)
+      : await unlikePost(post._id, uid);
 
     setLikePending(false);
 
