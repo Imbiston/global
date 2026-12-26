@@ -115,7 +115,10 @@ export const VerifyEmailScreen = ({ onVerified, onExpired, expired = false }) =>
 
   useEffect(() => {
     let cancelled = false;
+    let cachedDeadline = null;
     const check = async () => {
+      // Avoid needless Firebase requests (and extension noise) in background tabs.
+      if (document.visibilityState === "hidden") return;
       const user = auth.currentUser;
       if (!user || cancelled) return;
       try {
@@ -140,20 +143,27 @@ export const VerifyEmailScreen = ({ onVerified, onExpired, expired = false }) =>
         return;
       }
 
-      const expires = await getVerificationDeadline(user);
+      if (cachedDeadline === null) {
+        cachedDeadline = await getVerificationDeadline(user);
+      }
       if (cancelled) return;
-      setDeadline(expires);
-      if (expires && Date.now() >= expires && !purgingRef.current) {
+      setDeadline(cachedDeadline);
+      if (cachedDeadline && Date.now() >= cachedDeadline && !purgingRef.current) {
         purgingRef.current = true;
         onExpiredRef.current?.();
         await purgeUnverifiedAccount();
       }
     };
     check();
-    const interval = setInterval(check, 5000);
+    const interval = setInterval(check, 10000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") check();
+    };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       cancelled = true;
       clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);
 
