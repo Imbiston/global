@@ -937,15 +937,17 @@ const signup = async (user, _retried = false) => {
     // and never silently swallowed here.
 
     // Best-effort legal consent record: never block account creation.
+    // Stored in a private, owner-only node (not in the public profile).
     try {
       await update(ref(db), {
-        ["/profils/" + cred.user.uid + "/legalConsent"]: {
+        ["/postit/privateAccount/" + cred.user.uid + "/legalConsent"]: {
           terms: true,
           privacy: true,
           age: true,
           acceptedAt: now,
           version: "2026-12",
         },
+        ["/profils/" + cred.user.uid + "/legalConsent"]: null,
       });
     } catch (consentErr) {
     }
@@ -1193,16 +1195,17 @@ const loginWithGoogle = async () => {
         await signOut(auth).catch(() => {});
         return { error: friendlyError(profileErr) };
       }
-      // Same legal consent record as a normal signup (best effort).
+      // Same legal consent record as a normal signup (best effort, private).
       try {
         await update(ref(db), {
-          [`/profils/${uid}/legalConsent`]: {
+          [`/postit/privateAccount/${uid}/legalConsent`]: {
             terms: true,
             privacy: true,
             age: true,
             acceptedAt: now,
             version: "2026-12",
           },
+          [`/profils/${uid}/legalConsent`]: null,
         });
       } catch (consentErr) {
       }

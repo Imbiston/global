@@ -7,6 +7,8 @@ import { db } from "../firebase";
 
 const DEFAULT_KEY = "Global:translateDefault";
 const EXTRA_KEY = "Global:translateLangs";
+const PRIVATE_LANG_PATH = (uid) => `postit/privateAccount/${uid}/translateLang`;
+const LEGACY_LANG_PATH = (uid) => `profils/${uid}/translateLang`;
 const MAX_LANGS = 3;
 
 export const TRANSLATION_LANGUAGES = [
@@ -57,9 +59,12 @@ export const cacheTranslationLang = (lang) => {
 export const loadTranslationLang = async (uid) => {
   if (!uid) return null;
   try {
-    const snap = await get(ref(db, `profils/${uid}/translateLang`));
-    if (!snap.exists()) return null;
-    const value = snap.val();
+    const snap = await get(ref(db, PRIVATE_LANG_PATH(uid)));
+    let value = snap.exists() ? snap.val() : null;
+    if (!isValidTranslateLang(value)) {
+      const legacy = await get(ref(db, LEGACY_LANG_PATH(uid)));
+      value = legacy.exists() ? legacy.val() : null;
+    }
     if (!isValidTranslateLang(value)) return null;
     writeTranslationPrefs({ ...readTranslationPrefs(), defaultLang: value });
     return value;
@@ -68,12 +73,14 @@ export const loadTranslationLang = async (uid) => {
   }
 };
 
-// Saves locally + on the profile (best effort: the local value always works).
+// Saves locally + on the private account node (best effort: local always works).
 export const saveTranslationLang = async (uid, defaultLang, extraLangs = []) => {
   writeTranslationPrefs({ defaultLang, extraLangs });
   if (!uid) return false;
   try {
-    await set(ref(db, `profils/${uid}/translateLang`), defaultLang);
+    await set(ref(db, PRIVATE_LANG_PATH(uid)), defaultLang);
+    // Remove legacy public copy if present.
+    await set(ref(db, LEGACY_LANG_PATH(uid)), null).catch(() => {});
     return true;
   } catch (e) {
     return false;

@@ -201,6 +201,12 @@ const restoreSession = () => {
     // Keep the translation preference in sync with the profile.
     if (profile.translateLang) {
       cacheTranslationLang(profile.translateLang);
+    } else {
+      get(ref(db, `postit/privateAccount/${authUser.uid}/translateLang`))
+        .then((snap) => {
+          if (snap.exists()) cacheTranslationLang(snap.val());
+        })
+        .catch(() => {});
     }
 
     // Respect the "show activity" privacy setting: no online/last seen

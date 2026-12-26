@@ -233,6 +233,7 @@ const SettingsView = () => {
         followers,
         chats,
         legalConsent,
+        legacyConsent,
       ] = await Promise.all([
         fetchProfile(uid).catch(() => null),
         getAllPosts().catch(() => []),
@@ -242,6 +243,7 @@ const SettingsView = () => {
         readNode(`postit/follows/${uid}`),
         readNode(`postit/followers/${uid}`),
         readNode(`postit/userChats/${uid}`),
+        readNode(`postit/privateAccount/${uid}/legalConsent`),
         readNode(`profils/${uid}/legalConsent`),
       ]);
 
@@ -270,7 +272,7 @@ const SettingsView = () => {
       const payload = {
         exportedAt: new Date().toISOString(),
         account: { uid, username: user.username },
-        legalConsent,
+        legalConsent: legalConsent || legacyConsent,
         profile,
         posts: (posts || []).filter((p) => p.posterId === uid),
         savedPosts,

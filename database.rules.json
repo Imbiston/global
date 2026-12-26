@@ -309,6 +309,18 @@
           }
         }
       },
+      "privateAccount": {
+        "$uid": {
+          ".read": "auth != null && (auth.uid === $uid || root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2')",
+          ".write": "auth != null && (auth.uid === $uid || root.child('staff').child(auth.uid).val() === true || auth.uid === 'qd4gkWxA2Nevp08DGqLl99GkXN23' || auth.uid === 'go4lqjbzYNatYMv5AISH4CcqQcQ2')",
+          "translateLang": {
+            ".validate": "!newData.exists() || (newData.isString() && (newData.val() === 'auto' || newData.val() === 'en' || newData.val() === 'fr' || newData.val() === 'es' || newData.val() === 'de' || newData.val() === 'it' || newData.val() === 'pt'))"
+          },
+          "legalConsent": {
+            ".validate": "!newData.exists() || (newData.hasChildren(['terms','privacy','age','acceptedAt']) && newData.child('terms').val() === true && newData.child('privacy').val() === true && newData.child('age').val() === true && newData.child('acceptedAt').isNumber() && (!newData.child('version').exists() || (newData.child('version').isString() && newData.child('version').val().length <= 20)))"
+          }
+        }
+      },
       "inviteCodes": {
         "byUid": {
           "$uid": {
