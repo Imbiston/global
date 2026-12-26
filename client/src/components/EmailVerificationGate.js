@@ -24,6 +24,7 @@ import { auth, db } from "../firebase";
 import {
   getVerificationDeadline,
   purgeUnverifiedAccount,
+  VERIFY_WINDOW_MS,
 } from "../api/users";
 import { useI18n } from "../helpers/i18n";
 import AuthBrandPanel from "./AuthBrandPanel";
@@ -56,15 +57,31 @@ export const VerifyEmailScreen = ({ onVerified, onExpired, expired = false }) =>
   const [cooldown, setCooldown] = useState(0);
   const [deadline, setDeadline] = useState(null);
   const [now, setNow] = useState(Date.now());
+  const [authUser, setAuthUser] = useState(() => auth.currentUser);
   const purgingRef = useRef(false);
-  const autoSentRef = useRef(false);
+  const autoSentRef = useRef("");
   const onVerifiedRef = useRef(onVerified);
   const onExpiredRef = useRef(onExpired);
   onVerifiedRef.current = onVerified;
   onExpiredRef.current = onExpired;
 
+  // Track the signed-in user reactively so a brief auth-state race can never
+  // leave this screen without an address, a deadline or a verification send.
+  useEffect(() => {
+    return onAuthStateChanged(auth, (user) => {
+      setAuthUser(user);
+      setEmail((user && user.email) || "");
+      if (user && !user.emailVerified && user.metadata) {
+        const created = Date.parse(user.metadata.creationTime);
+        if (Number.isFinite(created)) {
+          setDeadline((d) => d || created + VERIFY_WINDOW_MS);
+        }
+      }
+    });
+  }, []);
+
   const sendVerification = useCallback(async () => {
-    const current = auth.currentUser;
+    const current = authUser || auth.currentUser;
     if (!current || current.emailVerified || !current.email) return;
     setBusy(true);
     setMessage("");
@@ -87,20 +104,17 @@ export const VerifyEmailScreen = ({ onVerified, onExpired, expired = false }) =>
     } finally {
       setBusy(false);
     }
-  }, [t]);
+  }, [authUser, t]);
 
   // Send (or resend) the email as soon as this screen appears, and surface
   // any Firebase error instead of failing silently.
   useEffect(() => {
-    if (expired || autoSentRef.current) return;
-    autoSentRef.current = true;
+    if (expired || !authUser || authUser.emailVerified) return;
+    const key = authUser.uid;
+    if (autoSentRef.current === key) return;
+    autoSentRef.current = key;
     sendVerification();
-  }, [expired, sendVerification]);
-
-  useEffect(() => {
-    const user = auth.currentUser;
-    setEmail((user && user.email) || "");
-  }, []);
+  }, [expired, authUser, sendVerification]);
 
   useEffect(() => {
     if (!cooldown) return undefined;
@@ -114,12 +128,13 @@ export const VerifyEmailScreen = ({ onVerified, onExpired, expired = false }) =>
   }, []);
 
   useEffect(() => {
+    if (!authUser) return undefined;
     let cancelled = false;
     let cachedDeadline = null;
     const check = async () => {
       // Avoid needless Firebase requests (and extension noise) in background tabs.
       if (document.visibilityState === "hidden") return;
-      const user = auth.currentUser;
+      const user = auth.currentUser || authUser;
       if (!user || cancelled) return;
       try {
         await user.reload();
@@ -145,6 +160,10 @@ export const VerifyEmailScreen = ({ onVerified, onExpired, expired = false }) =>
 
       if (cachedDeadline === null) {
         cachedDeadline = await getVerificationDeadline(user);
+        if (!cachedDeadline && user.metadata) {
+          const created = Date.parse(user.metadata.creationTime);
+          if (Number.isFinite(created)) cachedDeadline = created + VERIFY_WINDOW_MS;
+        }
       }
       if (cancelled) return;
       setDeadline(cachedDeadline);
@@ -165,7 +184,7 @@ export const VerifyEmailScreen = ({ onVerified, onExpired, expired = false }) =>
       clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, []);
+  }, [authUser]);
 
   const resend = sendVerification;
 

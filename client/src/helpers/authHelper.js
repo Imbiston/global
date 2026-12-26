@@ -105,9 +105,13 @@ const fetchProfile = async (uid) => {
 
   const snap = await get(ref(db, "profils/" + uid));
   const profile = snap.exists() ? snap.val() : null;
-  profileCache.set(uid, { profile, time: Date.now() });
-  if (profileCache.size > 200) {
-    profileCache.delete(profileCache.keys().next().value);
+  // Never cache a missing profile: right after signup it is written a few
+  // hundred ms later, and caching `null` would hide it for the whole TTL.
+  if (profile) {
+    profileCache.set(uid, { profile, time: Date.now() });
+    if (profileCache.size > 200) {
+      profileCache.delete(profileCache.keys().next().value);
+    }
   }
   return profile;
 };
@@ -162,8 +166,27 @@ const restoreSession = () => {
       return;
     }
 
-    const profile = await fetchProfile(authUser.uid);
+    let profile = await fetchProfile(authUser.uid).catch(() => null);
+
+    // Signup and Google sign-in fire onAuthStateChanged BEFORE they write
+    // profils/{uid}. Never sign out a freshly created account just because
+    // its profile is not there yet — that destroyed the session, cancelled
+    // the verification email and left orphan accounts behind.
+    const createdAt =
+      authUser.metadata && Date.parse(authUser.metadata.creationTime);
+    const isFresh =
+      Number.isFinite(createdAt) && Date.now() - createdAt < 60 * 1000;
+    if (!profile && isFresh) {
+      for (let i = 0; i < 10 && !profile; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        profile = await fetchProfile(authUser.uid).catch(() => null);
+      }
+    }
+
     if (!profile || !profile.pseudo) {
+      // Unverified accounts are held by EmailVerificationGate (and purged
+      // automatically after 24h): keep the session so they can verify.
+      if (authUser.emailVerified === false || isFresh) return;
       await signOut(auth);
       localStorage.removeItem(USER_KEY);
       return;
@@ -181,8 +204,11 @@ const restoreSession = () => {
     }
 
     // Respect the "show activity" privacy setting: no online/last seen
-    // writes when the user chose to hide their activity.
-    if (!profile.privacy || profile.privacy.showActivity !== false) {
+    // writes when the user chose to hide their activity or hasn't verified yet.
+    if (
+      authUser.emailVerified !== false &&
+      (!profile.privacy || profile.privacy.showActivity !== false)
+    ) {
       set(ref(db, "profils/" + authUser.uid + "/status"), "online").catch(
         () => {}
       );
