@@ -163,7 +163,7 @@ const BOT_UID = OFFICIAL_UID;
 const sendBotNotice = async (uid, text) => {
   try {
     const chatId = [uid, BOT_UID].sort().join("_");
-    await push(ref(db, `chats/${chatId}/msgs`), {
+    await push(ref(db, `postit/chats/${chatId}/msgs`), {
       from: BOT_UID,
       time: Date.now(),
       text,
@@ -267,7 +267,7 @@ const applyForCertification = async (user, tier = "plus", extra = {}) => {
       const chatId = [uid, BOT_UID].sort().join("_");
       const tierName = targetTier === "gold" ? "Global Gold" : "Global Plus";
       const text = `${tierName} certification application received — pending review by the team.`;
-      await push(ref(db, `chats/${chatId}/msgs`), {
+      await push(ref(db, `postit/chats/${chatId}/msgs`), {
         from: BOT_UID,
         time: now,
         text,
@@ -293,7 +293,7 @@ const applyForCertification = async (user, tier = "plus", extra = {}) => {
       const staffText = `Nouvelle demande ${tierName} — @${
         user.username || uid
       }`;
-      await push(ref(db, `chats/${staffChatId}/msgs`), {
+      await push(ref(db, `postit/chats/${staffChatId}/msgs`), {
         from: BOT_UID,
         time: now,
         text: staffText,
@@ -362,7 +362,7 @@ const reviewCertificationRequest = async (user, applicantUid, tier, accept) => {
       const text = accept
         ? `Good news: your ${tierName} application was accepted! The badge is now on your profile.`
         : `Your ${tierName} application was declined for now. You can submit a new application later.`;
-      await push(ref(db, `chats/${chatId}/msgs`), {
+      await push(ref(db, `postit/chats/${chatId}/msgs`), {
         from: BOT_UID,
         time: Date.now(),
         text,
@@ -406,7 +406,7 @@ const revokeCertification = async (user, targetUid) => {
       const chatId = [targetUid, BOT_UID].sort().join("_");
       const text =
         "Your Global certification was removed by the team. For any questions, reply to this message.";
-      await push(ref(db, `chats/${chatId}/msgs`), {
+      await push(ref(db, `postit/chats/${chatId}/msgs`), {
         from: BOT_UID,
         time: Date.now(),
         text,
@@ -452,7 +452,7 @@ const setCertificationDirect = async (user, targetUid, tier) => {
       const chatId = [targetUid, BOT_UID].sort().join("_");
       const tierName = tier === "gold" ? "Global Gold" : "Global Plus";
       const text = `The team granted you ${tierName} (permanent).`;
-      await push(ref(db, `chats/${chatId}/msgs`), {
+      await push(ref(db, `postit/chats/${chatId}/msgs`), {
         from: BOT_UID,
         time: Date.now(),
         text,
@@ -1775,19 +1775,19 @@ const deleteAccount = async (user) => {
       }
       for (const chatId of chatIds) {
         if (!chatId.includes(uid)) continue;
-        const msgsSnap = await get(ref(db, `chats/${chatId}/msgs`));
+        const msgsSnap = await get(ref(db, `postit/chats/${chatId}/msgs`));
         if (msgsSnap.exists()) {
           msgsSnap.forEach((child) => {
             if ((child.val() || {}).from === uid) {
               chatCleanup.push(
-                remove(ref(db, `chats/${chatId}/msgs/${child.key}`))
+                remove(ref(db, `postit/chats/${chatId}/msgs/${child.key}`))
               );
             }
           });
         }
-        chatCleanup.push(remove(ref(db, `chats/${chatId}/typing/${uid}`)));
-        chatCleanup.push(remove(ref(db, `chats/${chatId}/lastRead/${uid}`)));
-        chatCleanup.push(remove(ref(db, `chats/${chatId}/delivered/${uid}`)));
+        chatCleanup.push(remove(ref(db, `postit/chats/${chatId}/typing/${uid}`)));
+        chatCleanup.push(remove(ref(db, `postit/chats/${chatId}/lastRead/${uid}`)));
+        chatCleanup.push(remove(ref(db, `postit/chats/${chatId}/delivered/${uid}`)));
       }
       if (chatCleanup.length) await Promise.all(chatCleanup);
     } catch (chatErr) {

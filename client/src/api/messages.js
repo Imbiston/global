@@ -110,7 +110,7 @@ const getConversations = async (user) => {
           fetchProfile(otherUid),
           get(
             query(
-              ref(db, `chats/${entry.chatId}/msgs`),
+              ref(db, `postit/chats/${entry.chatId}/msgs`),
               orderByChild("time"),
               limitToLast(1)
             )
@@ -188,7 +188,7 @@ const getMessages = async (user, chatId) => {
   try {
     await ensureKeys(user.userId);
     const messagesQuery = query(
-      ref(db, `chats/${chatId}/msgs`),
+      ref(db, `postit/chats/${chatId}/msgs`),
       orderByChild("time"),
       limitToLast(50)
     );
@@ -302,7 +302,7 @@ const sendCertBoard = async (user, chatId) => {
 
   const text =
     "Certification dashboard — pending applications and certified members.";
-  await push(ref(db, `chats/${chatId}/msgs`), {
+  await push(ref(db, `postit/chats/${chatId}/msgs`), {
     from: BOT_UID,
     time: now,
     text,
@@ -349,8 +349,8 @@ const sendMessage = async (user, message, recipientId) => {
 
     if (chatId !== altChatId) {
       const [ownSnap, altSnap] = await Promise.all([
-        get(ref(db, `chats/${chatId}`)),
-        get(ref(db, `chats/${altChatId}`)),
+        get(ref(db, `postit/chats/${chatId}`)),
+        get(ref(db, `postit/chats/${altChatId}`)),
       ]);
       if (!ownSnap.exists() && altSnap.exists()) {
         chatId = altChatId;
@@ -410,7 +410,7 @@ const sendMessage = async (user, message, recipientId) => {
       };
     }
 
-    await push(ref(db, `chats/${chatId}/msgs`), msgData);
+    await push(ref(db, `postit/chats/${chatId}/msgs`), msgData);
 
     const chatEntry = { lastMessageAt: now };
 
@@ -443,7 +443,7 @@ const sendMessage = async (user, message, recipientId) => {
 };
 
 const getRawMessage = async (chatId, messageId) => {
-  const snap = await get(ref(db, `chats/${chatId}/msgs/${messageId}`));
+  const snap = await get(ref(db, `postit/chats/${chatId}/msgs/${messageId}`));
   return snap.exists() ? snap.val() : null;
 };
 
@@ -461,7 +461,7 @@ const updateMessage = async (user, chatId, messageId, text) => {
     const enc = otherUid
       ? await encryptText(chatId, otherUid, user.userId, text)
       : null;
-    await update(ref(db, `chats/${chatId}/msgs/${messageId}`), {
+    await update(ref(db, `postit/chats/${chatId}/msgs/${messageId}`), {
       text: enc || text,
       enc: !!enc,
       edited: true,
@@ -484,7 +484,7 @@ const deleteMessage = async (user, chatId, messageId) => {
     }
 
     // Tombstone: keep the node so both sides see "message deleted"
-    await update(ref(db, `chats/${chatId}/msgs/${messageId}`), {
+    await update(ref(db, `postit/chats/${chatId}/msgs/${messageId}`), {
       deleted: true,
       deletedAt: Date.now(),
       text: null,
@@ -501,7 +501,7 @@ const deleteMessage = async (user, chatId, messageId) => {
 const setMessageReaction = async (user, chatId, messageId, emoji) => {
   try {
     if (!user || !chatId || !messageId) return;
-    const path = `chats/${chatId}/reactions/${messageId}/${user.userId}`;
+    const path = `postit/chats/${chatId}/reactions/${messageId}/${user.userId}`;
     if (!emoji) {
       await remove(ref(db, path));
     } else {
@@ -513,7 +513,7 @@ const setMessageReaction = async (user, chatId, messageId, emoji) => {
 
 const markConversationRead = async (user, chatId) => {
   try {
-    await set(ref(db, `chats/${chatId}/lastRead/${user.userId}`), Date.now());
+    await set(ref(db, `postit/chats/${chatId}/lastRead/${user.userId}`), Date.now());
     await set(ref(db, `${P}/userChats/${user.userId}/${chatId}/unread`), 0);
   } catch (err) {
   }
