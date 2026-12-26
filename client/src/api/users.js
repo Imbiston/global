@@ -770,7 +770,7 @@ const getUserBadge = async (uid) => {
   }
 };
 
-const signup = async (user) => {
+const signup = async (user, _retried = false) => {
   try {
     const { username, email, password, acceptedTerms, ageConfirmed } = user;
 
@@ -839,8 +839,10 @@ const signup = async (user) => {
     }
 
     // Only count real account-creation attempts, not form typos.
-    const rl = hitRateLimit("signup", 5, 10 * 60 * 1000);
-    if (!rl.allowed) return { error: rateLimitError(rl.retryAfterSec) };
+    if (!_retried) {
+      const rl = hitRateLimit("signup", 5, 10 * 60 * 1000);
+      if (!rl.allowed) return { error: rateLimitError(rl.retryAfterSec) };
+    }
 
     const cred = await createUserWithEmailAndPassword(
       auth,
@@ -1008,6 +1010,42 @@ const signup = async (user) => {
 
     return buildSessionUser(cred.user, profile);
   } catch (err) {
+    if (!_retried && err && err.code === "auth/email-already-in-use") {
+      // Broken earlier flow may have left an Auth account without a usable
+      // profile. If the password matches, recover instead of blocking.
+      try {
+        const normalized = normalizeEmail(String(user.email || ""));
+        const raw = String(user.email || "").trim().toLowerCase();
+        let existingCred;
+        try {
+          existingCred = await signInWithEmailAndPassword(auth, normalized, String(user.password || ""));
+        } catch (e2) {
+          if (normalized !== raw && e2 && e2.code === "auth/invalid-credential") {
+            existingCred = await signInWithEmailAndPassword(auth, raw, String(user.password || ""));
+          } else {
+            throw e2;
+          }
+        }
+        const existingProfile = await fetchProfile(existingCred.user.uid).catch(() => null);
+        if (!existingProfile || !existingProfile.pseudo) {
+          // Orphaned auth account: remove it, then retry signup cleanly.
+          await deleteUser(existingCred.user).catch(async () => {
+            await signOut(auth).catch(() => {});
+          });
+          if (!auth.currentUser) {
+            return await signup(user, true);
+          }
+          // Could not delete; fall through to normal error.
+          await signOut(auth).catch(() => {});
+          return { error: friendlyError(err) };
+        }
+        // Real account exists and password matches: sign them in.
+        await logSecurityEvent(existingCred.user.uid, "login").catch(() => {});
+        return buildSessionUser(existingCred.user, existingProfile);
+      } catch (_recoverErr) {
+        return { error: friendlyError(err) };
+      }
+    }
     return { error: friendlyError(err) };
   }
 };
