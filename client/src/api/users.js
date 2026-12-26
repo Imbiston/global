@@ -3,7 +3,6 @@ import {
   deleteUser,
   GoogleAuthProvider,
   reauthenticateWithPopup,
-  sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
@@ -931,14 +930,9 @@ const signup = async (user) => {
       return { error: friendlyError(initErr) };
     }
 
-    // Send the verification email once the account is consistent. Failure
-    // must not block signup: the verification screen can resend it.
-    try {
-      await sendEmailVerification(cred.user, {
-        url: window.location.origin + "/",
-      });
-    } catch (verifyErr) {
-    }
+    // The verification email is sent by the /verify-email screen once mounted,
+    // so its result (including any Firebase error) is visible to the member
+    // and never silently swallowed here.
 
     // Best-effort legal consent record: never block account creation.
     try {

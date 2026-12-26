@@ -7,7 +7,7 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   onAuthStateChanged,
   sendEmailVerification,
@@ -57,10 +57,45 @@ export const VerifyEmailScreen = ({ onVerified, onExpired, expired = false }) =>
   const [deadline, setDeadline] = useState(null);
   const [now, setNow] = useState(Date.now());
   const purgingRef = useRef(false);
+  const autoSentRef = useRef(false);
   const onVerifiedRef = useRef(onVerified);
   const onExpiredRef = useRef(onExpired);
   onVerifiedRef.current = onVerified;
   onExpiredRef.current = onExpired;
+
+  const sendVerification = useCallback(async () => {
+    const current = auth.currentUser;
+    if (!current || current.emailVerified || !current.email) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      await sendEmailVerification(current, {
+        // Always return to the live site, even if tested on localhost.
+        url: "https://glo-bal.vercel.app/",
+      });
+      setSeverity("info");
+      setMessage(t("emailGate.sent"));
+      setCooldown(60);
+    } catch (err) {
+      setSeverity("warning");
+      setMessage(
+        err && err.code === "auth/too-many-requests"
+          ? t("emailGate.tooManyAttempts")
+          : t("emailGate.sendError")
+      );
+      if (err && err.code === "auth/too-many-requests") setCooldown(60);
+    } finally {
+      setBusy(false);
+    }
+  }, [t]);
+
+  // Send (or resend) the email as soon as this screen appears, and surface
+  // any Firebase error instead of failing silently.
+  useEffect(() => {
+    if (expired || autoSentRef.current) return;
+    autoSentRef.current = true;
+    sendVerification();
+  }, [expired, sendVerification]);
 
   useEffect(() => {
     const user = auth.currentUser;
@@ -122,28 +157,7 @@ export const VerifyEmailScreen = ({ onVerified, onExpired, expired = false }) =>
     };
   }, []);
 
-  const resend = async () => {
-    if (!auth.currentUser) return;
-    setBusy(true);
-    setMessage("");
-    try {
-      await sendEmailVerification(auth.currentUser, {
-        url: window.location.origin + "/",
-      });
-      setSeverity("info");
-      setMessage(t("emailGate.sent"));
-      setCooldown(60);
-    } catch (err) {
-      setSeverity("warning");
-      setMessage(
-        err && err.code === "auth/too-many-requests"
-          ? t("emailGate.tooManyAttempts")
-          : t("emailGate.sendError")
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
+  const resend = sendVerification;
 
   const logout = async () => {
     try {
@@ -223,7 +237,8 @@ export const VerifyEmailScreen = ({ onVerified, onExpired, expired = false }) =>
           {!expired && (
             <Stack spacing={2}>
               <Typography variant="body1" sx={{ fontSize: 17 }}>
-                {t("emailGate.sentTo")} <b>{email || t("emailGate.yourAddress")}</b>.{" "}
+                {t("emailGate.targetAddress")}{" "}
+                <b>{email || t("emailGate.yourAddress")}</b>.{" "}
                 {t("emailGate.unlockHint")}
               </Typography>
 
