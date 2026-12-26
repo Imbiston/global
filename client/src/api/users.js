@@ -1495,19 +1495,19 @@ const updateUser = async (user, data) => {
     }
 
     if (typeof data.avatarUrl === "string") {
-      const avatarUrl = data.avatarUrl.trim();
-      if (avatarUrl && !/^https?:\/\//i.test(avatarUrl)) {
-        return { error: "Avatar URL must start with http:// or https://" };
+      const raw = data.avatarUrl.trim();
+      if (raw && !/^https?:\/\//i.test(raw)) {
+        return { error: "Avatar URL must start with https://" };
       }
-      updates["/profils/" + uid + "/avatarUrl"] = avatarUrl;
+      updates["/profils/" + uid + "/avatarUrl"] = raw.replace(/^http:\/\//i, "https://");
     }
 
     if (typeof data.bannerUrl === "string") {
-      const bannerUrl = data.bannerUrl.trim();
-      if (bannerUrl && !/^https?:\/\//i.test(bannerUrl)) {
-        return { error: "Banner URL must start with http:// or https://" };
+      const raw = data.bannerUrl.trim();
+      if (raw && !/^https?:\/\//i.test(raw)) {
+        return { error: "Banner URL must start with https://" };
       }
-      updates["/profils/" + uid + "/bannerUrl"] = bannerUrl;
+      updates["/profils/" + uid + "/bannerUrl"] = raw.replace(/^http:\/\//i, "https://");
     }
 
     if (typeof data.bannerColor === "string") {

@@ -29,6 +29,8 @@ const ERROR_KEYS = {
     "authError.cannotRemoveCert",
   "Avatar URL must start with http:// or https://": "authError.avatarUrl",
   "Banner URL must start with http:// or https://": "authError.bannerUrl",
+  "Avatar URL must start with https://": "authError.avatarUrl",
+  "Banner URL must start with https://": "authError.bannerUrl",
   "Banner color must be a valid hex color": "authError.bannerColor",
   "Links are not allowed in the bio": "authError.bioLinks",
   "Biography cannot contain profanity": "authError.bioProfanity",
